@@ -1,0 +1,136 @@
+{
+  "program": "FA-5",
+  "wave": "wave-2",
+  "elapsed_s": 0.1325,
+  "symbolic_witness": {
+    "block_schur_factorization_exact": true,
+    "shifted_diff_at_y_min": "sigma*(a - b*eta)*(a + b*eta)",
+    "shifted_diff_at_y_max": "sigma*(a - b*eta)*(a + b*sigma)",
+    "delta_eff_quadratic_identity_vanishes": true
+  },
+  "numerical_witness": {
+    "c_coup": 2.0,
+    "delta_S": 0.6666666667,
+    "tau_crit": 1.5,
+    "tau_good": 3.0,
+    "delta_eff": 0.2324081208,
+    "M_eff": 2.1547005384,
+    "gmres_ratio_lower_bound": 0.0119845538,
+    "wavenumber_sweep": [
+      {
+        "k": 2.2,
+        "alpha2": 0.84,
+        "gamma_crit": 0.167038,
+        "beyond_gamma_crit": true,
+        "dist_unweighted_W1": 0.0,
+        "dist_weighted_Wtau": 0.42184068,
+        "lean_delta_eff": 0.2324081208,
+        "bound_holds": true
+      },
+      {
+        "k": 5.0,
+        "alpha2": 21.0,
+        "gamma_crit": 0.033408,
+        "beyond_gamma_crit": true,
+        "dist_unweighted_W1": 0.0,
+        "dist_weighted_Wtau": 0.4225456198,
+        "lean_delta_eff": 0.2324081208,
+        "bound_holds": true
+      },
+      {
+        "k": 10.0,
+        "alpha2": 96.0,
+        "gamma_crit": 0.015625,
+        "beyond_gamma_crit": true,
+        "dist_unweighted_W1": 0.0,
+        "dist_weighted_Wtau": 0.4226468373,
+        "lean_delta_eff": 0.2324081208,
+        "bound_holds": true
+      },
+      {
+        "k": 50.0,
+        "alpha2": 2496.0,
+        "gamma_crit": 0.003064,
+        "beyond_gamma_crit": true,
+        "dist_unweighted_W1": 0.0,
+        "dist_weighted_Wtau": 0.422649727,
+        "lean_delta_eff": 0.2324081208,
+        "bound_holds": true
+      },
+      {
+        "k": 200.0,
+        "alpha2": 39996.0,
+        "gamma_crit": 0.000766,
+        "beyond_gamma_crit": true,
+        "dist_unweighted_W1": 0.0,
+        "dist_weighted_Wtau": 0.4226497308,
+        "lean_delta_eff": 0.2324081208,
+        "bound_holds": true
+      }
+    ],
+    "tau_threshold_sweep": [
+      {
+        "tau": 0.5,
+        "tau_over_tau_crit_exact": 0.5,
+        "fov_dist_exact_schur": 0.0,
+        "explicit_null_rayleigh_abs": 4.3377800263110734e-16
+      },
+      {
+        "tau": 0.9,
+        "tau_over_tau_crit_exact": 0.9,
+        "fov_dist_exact_schur": 0.0,
+        "explicit_null_rayleigh_abs": 6.206335383118183e-17
+      },
+      {
+        "tau": 1.0,
+        "tau_over_tau_crit_exact": 1.0,
+        "fov_dist_exact_schur": 0.0,
+        "explicit_null_rayleigh_abs": 6.7170786799879495e-15
+      },
+      {
+        "tau": 1.25,
+        "tau_over_tau_crit_exact": 1.25,
+        "fov_dist_exact_schur": 0.105572809,
+        "explicit_null_rayleigh_abs": null
+      },
+      {
+        "tau": 2.0,
+        "tau_over_tau_crit_exact": 2.0,
+        "fov_dist_exact_schur": 0.2928932188,
+        "explicit_null_rayleigh_abs": null
+      },
+      {
+        "tau": 4.0,
+        "tau_over_tau_crit_exact": 4.0,
+        "fov_dist_exact_schur": 0.5,
+        "explicit_null_rayleigh_abs": null
+      }
+    ],
+    "overshift_resonance_sweep": [
+      {
+        "k": 1.0,
+        "sigma_overshift": 0.5,
+        "exact_rayleigh_at_resonance": 0.5,
+        "lean_formula_eta_over_eta_plus_sigma": 0.5
+      },
+      {
+        "k": 5.0,
+        "sigma_overshift": 12.5,
+        "exact_rayleigh_at_resonance": 0.0384615385,
+        "lean_formula_eta_over_eta_plus_sigma": 0.0384615385
+      },
+      {
+        "k": 20.0,
+        "sigma_overshift": 200.0,
+        "exact_rayleigh_at_resonance": 0.0024937656,
+        "lean_formula_eta_over_eta_plus_sigma": 0.0024937656
+      },
+      {
+        "k": 100.0,
+        "sigma_overshift": 5000.0,
+        "exact_rayleigh_at_resonance": 9.999e-05,
+        "lean_formula_eta_over_eta_plus_sigma": 9.999e-05
+      }
+    ]
+  }
+}

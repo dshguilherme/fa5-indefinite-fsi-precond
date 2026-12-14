@@ -1,0 +1,221 @@
+# Machine-generated G_LEAN traceability manifest from fa-lean/hub/export_traceability.py
+version = 1
+
+[meta]
+program = "FA-5"
+git_commit = "8f8edf05d0bc579ffbdc0cffd516828372beba1d"
+generated_at = "2026-12-14T01:55:00Z"
+modules_verified = 5
+lemmas_total = 10
+lemmas_checked = 7
+lemmas_refuted = 3
+
+[[modules]]
+package = "mathlib"
+module = "FaMathlib.FA5.RieszPrecond"
+lean_file = "fa-lean/mathlib/FaMathlib/FA5/RieszPrecond.lean"
+checked_decls = 22
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+source_sha256 = "5234c4714631821a99131b489d569c3b5e04264cdf7db189c2d1554d7497b94e"
+bridge_structures = ["FaMathlib.FA5.IndefiniteSaddleSystem"]
+theorem_count = 4
+
+[[modules]]
+package = "mathlib"
+module = "FaMathlib.FA5.FieldOfValues"
+lean_file = "fa-lean/mathlib/FaMathlib/FA5/FieldOfValues.lean"
+checked_decls = 80
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+source_sha256 = "3b70dd3578bf27e6edb61ba0526b65a538044136a263057bc5ec5d96a7c8756a"
+bridge_structures = ["FaMathlib.FA5.ComplexRieszEquivalence", "FaMathlib.FA5.RotatedCoerciveOperator", "FaMathlib.FA5.SkewCoupledModes"]
+theorem_count = 6
+
+[[modules]]
+package = "mathlib"
+module = "FaMathlib.FA5.ShiftedSchur"
+lean_file = "fa-lean/mathlib/FaMathlib/FA5/ShiftedSchur.lean"
+checked_decls = 79
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+source_sha256 = "e79f75252ce976027fb9c6effa0196a8effcea0a1a1b30c465b59224a508ab48"
+bridge_structures = ["FaMathlib.FA5.OrthogonalBlockSplit", "FaMathlib.FA5.Block2x2SchurData"]
+theorem_count = 17
+
+[[modules]]
+package = "mathlib"
+module = "FaMathlib.FA5.SchurObstruction"
+lean_file = "fa-lean/mathlib/FaMathlib/FA5/SchurObstruction.lean"
+checked_decls = 4
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+source_sha256 = "46794fa6996fa32e41256215c5b3a2ae8bf145ce9d1e6757b5c31a7ddbb5961f"
+bridge_structures = []
+theorem_count = 4
+
+[[modules]]
+package = "mathlib"
+module = "FaMathlib.FA5.MultiModeSchur"
+lean_file = "fa-lean/mathlib/FaMathlib/FA5/MultiModeSchur.lean"
+checked_decls = 73
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+source_sha256 = "bc819fe6c7bd26cc9402bb3b37a33abe47fbf0892772ddd4dfe64d0c4b8c18b5"
+bridge_structures = ["FaMathlib.FA5.MeshFsiFamily"]
+theorem_count = 13
+
+[[lemmas]]
+id = "L-FA5-001"
+program = "FA-5"
+status = "checked"
+camp = "library"
+line_id = "FA5-P1"
+latex_label = "thm:l_fa5_001"
+package = "mathlib"
+module = "FaMathlib.FA5.RieszPrecond"
+source_sha256 = "5234c4714631821a99131b489d569c3b5e04264cdf7db189c2d1554d7497b94e"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = ["FaMathlib.FA5.IndefiniteSaddleSystem"]
+verified_decls = ["FaMathlib.FA5.riesz_equivalence_norm_ratio"]
+statement = "Riesz inner-product equivalence bounds condition ratio by c2 / c1."
+evidence = "Initial S0 seed module verified via G_LEAN fa_check"
+
+[[lemmas]]
+id = "L-FA5-002"
+program = "FA-5"
+status = "checked"
+camp = "obstruction"
+line_id = "FA5-N1"
+latex_label = "thm:l_fa5_002"
+package = "mathlib"
+module = "FaMathlib.FA5.RieszPrecond"
+source_sha256 = "5234c4714631821a99131b489d569c3b5e04264cdf7db189c2d1554d7497b94e"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = ["FaMathlib.FA5.IndefiniteSaddleSystem"]
+verified_decls = ["FaMathlib.FA5.skew_coupled_critical_null_vector", "FaMathlib.FA5.hermitian_spd_fov_origin_enclosure", "FaMathlib.FA5.hermitian_spd_high_wavenumber_obstruction"]
+statement = "Strictly Hermitian SPD preconditioning places 0 in W(P^-1 A) once skew coupling exceeds shift margin."
+evidence = "Proved skew_coupled_critical_null_vector, hermitian_spd_fov_origin_enclosure, and hermitian_spd_high_wavenumber_obstruction in FaMathlib.FA5.RieszPrecond (G_LEAN PASS, 22 decls); verified sharp threshold gamma_crit=(eta1*alpha2+eta2*alpha1)/(2*sqrt(alpha1*alpha2)) in witnesses/FA5/verify_wave_1.py."
+
+[[lemmas]]
+id = "L-FA5-003"
+program = "FA-5"
+status = "refuted"
+camp = "constructive"
+line_id = "FA5-P2"
+latex_label = "obs:l_fa5_003"
+package = "mathlib"
+module = "FaMathlib.FA5.RieszPrecond"
+source_sha256 = "5234c4714631821a99131b489d569c3b5e04264cdf7db189c2d1554d7497b94e"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = ["FaMathlib.FA5.IndefiniteSaddleSystem"]
+verified_decls = ["FaMathlib.FA5.skew_coupled_critical_null_vector", "FaMathlib.FA5.hermitian_spd_fov_origin_enclosure", "FaMathlib.FA5.hermitian_spd_high_wavenumber_obstruction"]
+statement = "Negation of L-FA5-002: strictly Hermitian SPD preconditioning keeps 0 outside W(P^-1 A) at all wavenumbers."
+evidence = "Refuted automatically by checked paired theorem L-FA5-002 (FaMathlib.FA5.RieszPrecond)"
+
+[[lemmas]]
+id = "L-FA5-004"
+program = "FA-5"
+status = "checked"
+camp = "constructive"
+line_id = "FA5-P1"
+latex_label = "thm:l_fa5_004"
+package = "mathlib"
+module = "FaMathlib.FA5.FieldOfValues"
+source_sha256 = "3b70dd3578bf27e6edb61ba0526b65a538044136a263057bc5ec5d96a7c8756a"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = ["FaMathlib.FA5.ComplexRieszEquivalence", "FaMathlib.FA5.RotatedCoerciveOperator", "FaMathlib.FA5.SkewCoupledModes"]
+verified_decls = ["FaMathlib.FA5.elman_starkov_fov_distance_bound", "FaMathlib.FA5.skew_coupled_subcritical_fov_separation"]
+statement = "Rotated coercivity and Riesz-map equivalence bound dist(0, W_P(P^-1 A)) >= delta / c2, and subcritical 2-mode skew coupling below (eta1*alpha2 + eta2*alpha1)/(2*sqrt(alpha1*alpha2)) excludes 0 from W_P(P^-1 A) on the coupled subspace."
+evidence = "Proved elman_starkov_fov_distance_bound and skew_coupled_subcritical_fov_separation in FaMathlib.FA5.FieldOfValues (G_LEAN PASS, 80 decls); verified Elman-Starkov lower bound and subcritical FOV separation in witnesses/FA5/verify_wave_1.py."
+
+[[lemmas]]
+id = "L-FA5-005"
+program = "FA-5"
+status = "checked"
+camp = "constructive"
+line_id = "FA5-P2"
+latex_label = "thm:l_fa5_005"
+package = "mathlib"
+module = "FaMathlib.FA5.ShiftedSchur"
+source_sha256 = "e79f75252ce976027fb9c6effa0196a8effcea0a1a1b30c465b59224a508ab48"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = ["FaMathlib.FA5.OrthogonalBlockSplit", "FaMathlib.FA5.Block2x2SchurData"]
+verified_decls = ["FaMathlib.FA5.lower_schur_factorization", "FaMathlib.FA5.shifted_impedance_operator_coercive", "FaMathlib.FA5.shifted_impedance_subspace_coercive", "FaMathlib.FA5.schur_weighted_riesz_rotated_coercivity", "FaMathlib.FA5.impedance_schur_restores_fov_separation"]
+statement = "Impedance-damped non-Hermitian block 2x2 Schur-complement preconditioner restores uniform rotated coercivity and wavenumber-robust GMRES bound beyond gamma_crit."
+evidence = "Proved OrthogonalBlockSplit, Block2x2SchurData.lower_schur_factorization, shifted_impedance_operator_coercive, shifted_impedance_subspace_coercive, schur_weighted_riesz_rotated_coercivity, and impedance_schur_restores_fov_separation in FaMathlib.FA5.ShiftedSchur (G_LEAN PASS, 79 decls, zero sorry/custom axioms). Verified k-independent FOV lower bound delta_eff > 0 beyond gamma_crit up to k=200 in witnesses/FA5/verify_wave_2.py."
+
+[[lemmas]]
+id = "L-FA5-006"
+program = "FA-5"
+status = "refuted"
+camp = "obstruction"
+line_id = "FA5-N2"
+latex_label = "obs:l_fa5_006"
+package = "mathlib"
+module = "FaMathlib.FA5.ShiftedSchur"
+source_sha256 = "e79f75252ce976027fb9c6effa0196a8effcea0a1a1b30c465b59224a508ab48"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = ["FaMathlib.FA5.OrthogonalBlockSplit", "FaMathlib.FA5.Block2x2SchurData"]
+verified_decls = ["FaMathlib.FA5.schur_weighted_riesz_rotated_coercivity", "FaMathlib.FA5.impedance_schur_restores_fov_separation"]
+statement = "Negation of L-FA5-005: non-Hermitian shifted-Laplacian / impedance-damped Schur preconditioning still encloses 0 in W_P(P^-1 A) at high wavenumber."
+evidence = "Refuted automatically by checked paired theorem L-FA5-005 (FaMathlib.FA5.ShiftedSchur)"
+
+[[lemmas]]
+id = "L-FA5-007"
+program = "FA-5"
+status = "checked"
+camp = "obstruction"
+line_id = "FA5-N3"
+latex_label = "thm:l_fa5_007"
+package = "mathlib"
+module = "FaMathlib.FA5.SchurObstruction"
+source_sha256 = "46794fa6996fa32e41256215c5b3a2ae8bf145ce9d1e6757b5c31a7ddbb5961f"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = []
+verified_decls = ["FaMathlib.FA5.schur_underweighted_fov_origin_enclosure", "FaMathlib.FA5.schur_unweighted_fov_origin_enclosure", "FaMathlib.FA5.shifted_schur_undamped_resonance_null", "FaMathlib.FA5.shifted_schur_overshift_exact_collapse"]
+statement = "Under-weighted Riesz metric (tau <= ||C||^2 / 4, including unweighted tau = 1 for ||C|| >= 2) encloses 0 in W_{R_tau}(M_L^-1 A) even for exact Schur preconditioning, and shifted-Laplacian Schur preconditioning hits exact resonance collapse eta / (eta + sigma) (0 when eta = 0)."
+evidence = "Proved schur_underweighted_fov_origin_enclosure, schur_unweighted_fov_origin_enclosure, shifted_schur_undamped_resonance_null, and shifted_schur_overshift_exact_collapse in FaMathlib.FA5.SchurObstruction (G_LEAN PASS, 4 decls, zero sorry/custom axioms). Verified exact tau <= ||C||^2/4 null vectors and eta/(eta+sigma) resonance collapse in witnesses/FA5/verify_wave_2.py."
+
+[[lemmas]]
+id = "L-FA5-008"
+program = "FA-5"
+status = "checked"
+camp = "constructive"
+line_id = "FA5-P3"
+latex_label = "thm:l_fa5_008"
+package = "mathlib"
+module = "FaMathlib.FA5.MultiModeSchur"
+source_sha256 = "bc819fe6c7bd26cc9402bb3b37a33abe47fbf0892772ddd4dfe64d0c4b8c18b5"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = ["FaMathlib.FA5.MeshFsiFamily"]
+verified_decls = ["FaMathlib.FA5.elman_starkov_gmres_power_bound", "FaMathlib.FA5.multimode_shifted_schur_perturbation_coercive", "FaMathlib.FA5.two_sided_schur_rotated_coercivity", "FaMathlib.FA5.multimode_fsi_mesh_independent_gmres", "FaMathlib.FA5.multimode_exact_A11_fsi_gmres_uniform"]
+statement = "Multi-mode non-Hermitian block triangular shifted-Schur preconditioning with block weight tau > ||C||^2/(4*Re(omega)*delta_S) achieves mesh-size-independent GMRES convergence on coupled 3D vibroacoustic FSI systems."
+evidence = "Proved elman_starkov_gmres_power_bound, multimode_shifted_schur_perturbation_coercive, two_sided_schur_rotated_coercivity, multimode_fsi_mesh_independent_gmres, and multimode_exact_A11_fsi_gmres_uniform in FaMathlib.FA5.MultiModeSchur (G_LEAN PASS, 73 decls, zero sorry/custom axioms). Verified mesh-size-independent 3D plate-cavity FSI GMRES convergence (8 iterations across n=3..8, 36..576 DOFs, super-resonant omega=9.5, #neg=(1,11..17), eta_S=0.85, delta_eff~0.253) in witnesses/FA5/verify_wave_3.py (0.62 s)."
+
+[[lemmas]]
+id = "L-FA5-009"
+program = "FA-5"
+status = "refuted"
+camp = "obstruction"
+line_id = "FA5-N3"
+latex_label = "obs:l_fa5_009"
+package = "mathlib"
+module = "FaMathlib.FA5.MultiModeSchur"
+source_sha256 = "bc819fe6c7bd26cc9402bb3b37a33abe47fbf0892772ddd4dfe64d0c4b8c18b5"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = ["FaMathlib.FA5.MeshFsiFamily"]
+verified_decls = ["FaMathlib.FA5.multimode_fsi_mesh_independent_gmres", "FaMathlib.FA5.multimode_exact_A11_fsi_gmres_uniform"]
+statement = "Negation of L-FA5-008: multi-mode cross-frequency structural-acoustic coupling forces mesh-dependent GMRES blowup even under properly weighted shifted-Schur preconditioning."
+evidence = "Refuted automatically by checked paired theorem L-FA5-008 (FaMathlib.FA5.MultiModeSchur)"
+
+[[lemmas]]
+id = "L-FA5-010"
+program = "FA-5"
+status = "checked"
+camp = "obstruction"
+line_id = "FA5-N4"
+latex_label = "thm:l_fa5_010"
+package = "mathlib"
+module = "FaMathlib.FA5.MultiModeSchur"
+source_sha256 = "bc819fe6c7bd26cc9402bb3b37a33abe47fbf0892772ddd4dfe64d0c4b8c18b5"
+axioms_used = ["Classical.choice", "Quot.sound", "propext"]
+bridge_structures = ["FaMathlib.FA5.MeshFsiFamily"]
+verified_decls = ["FaMathlib.FA5.multimode_cross_coupling_fov_enclosure", "FaMathlib.FA5.inexact_schur_tau_window_obstruction", "FaMathlib.FA5.inexact_schur_all_tau_obstruction", "FaMathlib.FA5.inexact_schur_overweighted_obstruction"]
+statement = "Cross-mode Schur perturbation exceeding impedance margin (||E_cross|| >= eta_S) or inexact structural-block leakage (||C||/sqrt(tau) + sqrt(tau)*||D|| >= 2*sqrt(p_1*delta_S), including over-weighted tau >= tau_max) encloses 0 in W_{R_tau}(M_L^-1 A)."
+evidence = "Proved multimode_cross_coupling_fov_enclosure, inexact_schur_tau_window_obstruction, inexact_schur_all_tau_obstruction, and inexact_schur_overweighted_obstruction in FaMathlib.FA5.MultiModeSchur (G_LEAN PASS, 73 decls, zero sorry/custom axioms). Verified cross-mode Rayleigh collapse (eps >= eta_S), two-sided tau-window breakdown at tau_min=1.0 and over-weighted tau >= tau_max=16.0 (above exact-A11 threshold 0.64), and all-tau enclosure for a*d >= 1 in witnesses/FA5/verify_wave_3.py."

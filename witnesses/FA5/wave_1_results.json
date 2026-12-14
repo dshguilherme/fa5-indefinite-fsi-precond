@@ -1,0 +1,150 @@
+{
+  "program": "FA-5",
+  "wave": "wave-1",
+  "elapsed_s": 1.5288,
+  "symbolic_witness": {
+    "symbolic_quad_simplified_in_s": "I*(-2*sqrt(alpha1)*sqrt(alpha2)*g_abs*s + alpha1*eta2 + alpha2*eta1)",
+    "symbolic_quad_at_critical_s": "0",
+    "symbolic_quad_vanishes": true,
+    "symbolic_norm_sq": "alpha1 + alpha2",
+    "symbolic_norm_sq_matches_alpha1_plus_alpha2": true
+  },
+  "numerical_witness": {
+    "gamma_crit": 0.35145530773248157,
+    "coupling_sweep": [
+      {
+        "gamma_over_gamma_crit": 0.0,
+        "fov_distances_by_P": {
+          "identity": 0.3341902076,
+          "diagonal_scaled": 0.2860711295,
+          "coupled_hermitian_spd": 0.1384383752,
+          "high_contrast_spd": 0.0079735917
+        },
+        "explicit_null_quad_abs": null
+      },
+      {
+        "gamma_over_gamma_crit": 0.5,
+        "fov_distances_by_P": {
+          "identity": 0.1673479577,
+          "diagonal_scaled": 0.1466358486,
+          "coupled_hermitian_spd": 0.1465856789,
+          "high_contrast_spd": 0.0043409264
+        },
+        "explicit_null_quad_abs": null
+      },
+      {
+        "gamma_over_gamma_crit": 0.9,
+        "fov_distances_by_P": {
+          "identity": 0.0334454044,
+          "diagonal_scaled": 0.0295395912,
+          "coupled_hermitian_spd": 0.0324440021,
+          "high_contrast_spd": 0.0008853286
+        },
+        "explicit_null_quad_abs": null
+      },
+      {
+        "gamma_over_gamma_crit": 1.0,
+        "fov_distances_by_P": {
+          "identity": 0.0,
+          "diagonal_scaled": 0.0,
+          "coupled_hermitian_spd": 0.0,
+          "high_contrast_spd": 0.0
+        },
+        "explicit_null_quad_abs": 2.2887833992611187e-16
+      },
+      {
+        "gamma_over_gamma_crit": 1.25,
+        "fov_distances_by_P": {
+          "identity": 0.0,
+          "diagonal_scaled": 0.0,
+          "coupled_hermitian_spd": 0.0,
+          "high_contrast_spd": 0.0
+        },
+        "explicit_null_quad_abs": 2.482534153247273e-16
+      },
+      {
+        "gamma_over_gamma_crit": 2.0,
+        "fov_distances_by_P": {
+          "identity": 0.0,
+          "diagonal_scaled": 0.0,
+          "coupled_hermitian_spd": 0.0,
+          "high_contrast_spd": 0.0
+        },
+        "explicit_null_quad_abs": 9.155133597044475e-16
+      }
+    ],
+    "wavenumber_sweep": [
+      {
+        "k": 1.5,
+        "alpha2_k": -1.75,
+        "gamma_crit_k": null,
+        "exceeds_margin": false,
+        "fov_distances_by_P": {
+          "identity": 1.5022921807,
+          "diagonal_scaled": 0.6021823781,
+          "coupled_hermitian_spd": 0.6489315553,
+          "high_contrast_spd": 0.0150011835
+        }
+      },
+      {
+        "k": 2.2,
+        "alpha2_k": 0.84,
+        "gamma_crit_k": 0.189755,
+        "exceeds_margin": true,
+        "fov_distances_by_P": {
+          "identity": 0.0,
+          "diagonal_scaled": 0.0,
+          "coupled_hermitian_spd": 0.0,
+          "high_contrast_spd": 0.0
+        }
+      },
+      {
+        "k": 3.0,
+        "alpha2_k": 5.0,
+        "gamma_crit_k": 0.191703,
+        "exceeds_margin": true,
+        "fov_distances_by_P": {
+          "identity": 0.0,
+          "diagonal_scaled": 0.0,
+          "coupled_hermitian_spd": 0.0,
+          "high_contrast_spd": 0.0
+        }
+      },
+      {
+        "k": 5.0,
+        "alpha2_k": 21.0,
+        "gamma_crit_k": 0.30735,
+        "exceeds_margin": true,
+        "fov_distances_by_P": {
+          "identity": 0.0,
+          "diagonal_scaled": 0.0,
+          "coupled_hermitian_spd": 0.0,
+          "high_contrast_spd": 0.0
+        }
+      },
+      {
+        "k": 8.0,
+        "alpha2_k": 60.0,
+        "gamma_crit_k": 0.490153,
+        "exceeds_margin": true,
+        "fov_distances_by_P": {
+          "identity": 0.0,
+          "diagonal_scaled": 0.0,
+          "coupled_hermitian_spd": 0.0,
+          "high_contrast_spd": 0.0
+        }
+      }
+    ],
+    "elman_starkov_check": {
+      "c1": 0.92993903,
+      "c2": 2.57006097,
+      "delta": 1.1,
+      "cont_M": 2.15428808,
+      "lean_lower_bound_delta_over_c2": 0.42800541,
+      "actual_fov_dist": 0.63396718,
+      "bound_holds": true,
+      "rho_gmres_ratio_lower_bound": 0.1847566,
+      "gmres_contraction_sq_upper_bound": 0.965865
+    }
+  }
+}

@@ -1,0 +1,900 @@
+#!/usr/bin/env python3
+"""Generate LaTeX macros, Lean traceability table, vector PDF figures, and
+graphical abstract for the FA-5 manuscript.
+
+Strictly sources numerical benchmark metrics from:
+- fa-lean/benchmarks/results/fa5_3d_vibroacoustic_results.json
+  (with sci-ledger provenance verified against facts/benchmark_metrics.toml)
+- fa-lean/witnesses/FA5/wave_{1,2,3}_results.json
+- optima-big-band/papers/fa5-indefinite-fsi-precond/facts/lean_traceability.toml
+"""
+from __future__ import annotations
+
+import os
+
+os.environ.setdefault("OMP_NUM_THREADS", "4")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "4")
+os.environ.setdefault("MKL_NUM_THREADS", "4")
+
+import json
+import math
+import sys
+import tomllib
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.patches as patches
+import matplotlib.pyplot as plt
+import numpy as np
+from PIL import Image
+
+PAPER_DIR = Path(__file__).resolve().parent
+FIG_DIR = PAPER_DIR / "figs"
+GEN_DIR = PAPER_DIR / "generated"
+FIG_DIR.mkdir(parents=True, exist_ok=True)
+GEN_DIR.mkdir(parents=True, exist_ok=True)
+
+_LOCAL_RESULTS = PAPER_DIR / "benchmarks" / "results" / "fa5_3d_vibroacoustic_results.json"
+FA_LEAN_ROOT = PAPER_DIR if _LOCAL_RESULTS.is_file() else Path(__file__).resolve().parent
+RESULTS_JSON = FA_LEAN_ROOT / "benchmarks" / "results" / "fa5_3d_vibroacoustic_results.json"
+WAVE1_JSON = FA_LEAN_ROOT / "witnesses" / "FA5" / "wave_1_results.json"
+WAVE2_JSON = FA_LEAN_ROOT / "witnesses" / "FA5" / "wave_2_results.json"
+WAVE3_JSON = FA_LEAN_ROOT / "witnesses" / "FA5" / "wave_3_results.json"
+BENCH_TOML = PAPER_DIR / "facts" / "benchmark_metrics.toml"
+TRACE_TOML = PAPER_DIR / "facts" / "lean_traceability.toml"
+
+# Okabe-Ito colorblind-safe palette
+OI_BLUE = "#0072B2"
+OI_VERM = "#D55E00"
+OI_GREEN = "#009E73"
+OI_PURPLE = "#CC79A7"
+OI_ORANGE = "#E69F00"
+OI_SKY = "#56B4E9"
+OI_DARK = "#1E293B"
+OI_GREY = "#64748B"
+OI_LIGHT = "#F1F5F9"
+
+plt.rcParams.update({
+    "font.family": "sans-serif",
+    "font.sans-serif": ["DejaVu Sans", "Helvetica", "Arial"],
+    "font.size": 8.8,
+    "axes.titlesize": 9.8,
+    "axes.labelsize": 8.8,
+    "xtick.labelsize": 8.0,
+    "ytick.labelsize": 8.0,
+    "legend.fontsize": 7.5,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.grid": True,
+    "grid.alpha": 0.25,
+    "grid.linestyle": "--",
+    "savefig.bbox": "tight",
+    "savefig.pad_inches": 0.08,
+    "pdf.fonttype": 42,
+})
+
+
+def fmt_tex_sci(val: float, sig: int = 2) -> str:
+    """Format floating-point value cleanly in LaTeX math notation (never bare 1e-k)."""
+    if val == 0.0:
+        return "0"
+    abs_v = abs(val)
+    if 1e-2 <= abs_v < 1e4:
+        if abs_v >= 100.0:
+            return f"{val:.1f}"
+        if abs_v >= 10.0:
+            return f"{val:.2f}"
+        if abs_v >= 1.0:
+            return f"{val:.3f}".rstrip("0").rstrip(".") or "0"
+        return f"{val:.4f}".rstrip("0").rstrip(".") or "0"
+    exp = int(math.floor(math.log10(abs_v)))
+    mant = val / (10.0 ** exp)
+    if round(mant, sig) >= 10.0:
+        mant /= 10.0
+        exp += 1
+    return f"{mant:.{sig}f} \\times 10^{{{exp}}}"
+
+
+def fmt_int_comma(val: int) -> str:
+    return f"{val:,}".replace(",", "{,}")
+
+
+def tex_escape_tt(text: str) -> str:
+    return (
+        text.replace("\\", "\\textbackslash{}")
+        .replace("_", "\\_\\hspace{0pt}")
+        .replace("&", "\\&")
+        .replace("%", "\\%")
+        .replace("#", "\\#")
+    )
+
+
+def generate_macros_and_tables(
+    bench: dict,
+    w1: dict,
+    w2: dict,
+    w3: dict,
+    ablation: list[dict],
+) -> None:
+    """Emit generated/macros.tex and generated/{dthb,sparse,wave,witness,ablation}_rows.tex."""
+    s = bench["summary"]
+    sl = bench["sci_ledger"]
+    part_a = bench["part_a_dthb_3d_vibroacoustics"]
+    part_b = bench["part_b_sparse_3d_fem_ladder"]
+    part_c = bench["part_c_wavenumber_low_damping_sweep"]
+
+    largest_b = part_b[-1]
+    speedup = largest_b["mono_lu_sec"] / largest_b["fa5_ilu_sec"]
+    fill_red = largest_b["mono_fill_ratio"] / largest_b["fa5_ilu_fill_ratio"]
+    spd_iters_a = [r["iters_spd_block"] for r in part_a]
+    max_spd_err = max(r["err_spd_block"] for r in part_a)
+    unsh_iters_a = [r["iters_unshifted_euclid"] for r in part_a]
+    unsh_unp_a = [r["iters_unshifted_unprec_stop"] for r in part_a]
+    fa5_unp_a = [r["iters_fa5_unprec_stop"] for r in part_a]
+    w3_sweep = w3["mesh_refinement_3d_fsi"]["mesh_sweep"]
+    part_d = bench["part_d_ablation"]
+    d1 = part_d["d1_low_fill_shift_reg"]
+    d2 = part_d["d2_strong_coupling_tau_window"]
+    d1_opt = min(d1["rows"], key=lambda r: r["iters"])
+    d2_opt = [r for r in d2["rows"] if r["gmres1_conv"]][0]
+    d2_fail_steps = [r for r in d2["rows"] if not r["gmres1_conv"]][0]["gmres1_steps"]
+    d2_full_iters = [r["full_gmres_iters"] for r in d2["rows"]]
+
+    lines = [
+        "% Auto-generated by build_paper_assets.py from fa5_3d_vibroacoustic_results.json",
+        f"% sci-ledger short_key = {sl['short_key']}, is_dirty = {str(sl['is_dirty']).lower()}",
+        f"\\providecommand{{\\valRunKeyShort}}{{{sl['short_key']}}}",
+        f"\\providecommand{{\\valGitHashShort}}{{{sl['git_commit'][:7]}}}",
+        f"\\providecommand{{\\valLeanCommitShort}}{{{sl['git_commit'][:12]}}}",
+        f"\\providecommand{{\\valTotalWallSec}}{{{s['total_wall_sec']:.2f}}}",
+        f"\\providecommand{{\\valPeakRssMib}}{{{s['peak_rss_mib']:.1f}}}",
+        "",
+        "% Part A summary (3D D-THB two-chamber + Reissner-Mindlin plate FSI)",
+        f"\\providecommand{{\\valDthbCases}}{{{s['dthb_cases']}}}",
+        f"\\providecommand{{\\valDthbMinDofs}}{{{part_a[0]['n_dof']}}}",
+        f"\\providecommand{{\\valDthbMaxDofs}}{{{s['dthb_max_dofs']}}}",
+        f"\\providecommand{{\\valDthbMinFaFiveIters}}{{{min(r['iters_fa5_weighted_schur'] for r in part_a)}}}",
+        f"\\providecommand{{\\valDthbMaxFaFiveIters}}{{{s['dthb_max_fa5_iters']}}}",
+        f"\\providecommand{{\\valDthbMinSpdIters}}{{{min(spd_iters_a)}}}",
+        f"\\providecommand{{\\valDthbMaxSpdIters}}{{{s['dthb_max_spd_iters']}}}",
+        f"\\providecommand{{\\valDthbMaxSpdRelErr}}{{{fmt_tex_sci(max_spd_err, 2)}}}",
+        f"\\providecommand{{\\valDthbMinUnshIters}}{{{min(unsh_iters_a)}}}",
+        f"\\providecommand{{\\valDthbMaxUnshIters}}{{{max(unsh_iters_a)}}}",
+        f"\\providecommand{{\\valDthbMinUnshUnpIters}}{{{min(unsh_unp_a)}}}",
+        f"\\providecommand{{\\valDthbMaxUnshUnpIters}}{{{max(unsh_unp_a)}}}",
+        f"\\providecommand{{\\valDthbMinFaFiveUnpIters}}{{{min(fa5_unp_a)}}}",
+        f"\\providecommand{{\\valDthbMaxFaFiveUnpIters}}{{{max(fa5_unp_a)}}}",
+        f"\\providecommand{{\\valDthbMaxRelErr}}{{{fmt_tex_sci(s['dthb_max_fa5_rel_err'], 2)}}}",
+        f"\\providecommand{{\\valDthbCaseOneUnprec}}{{{part_a[0]['iters_unpreconditioned']}}}",
+        "",
+        "% Part B summary (Sparse 3D Q1 FEM Helmholtz + membrane ladder)",
+        f"\\providecommand{{\\valSparseCases}}{{{s['sparse_cases']}}}",
+        f"\\providecommand{{\\valSparseMinDofs}}{{{fmt_int_comma(part_b[0]['n_dof'])}}}",
+        f"\\providecommand{{\\valSparseMaxDofs}}{{{fmt_int_comma(s['sparse_max_dofs'])}}}",
+        f"\\providecommand{{\\valSparseMonoTime}}{{{s['sparse_largest_mono_lu_sec']:.3f}}}",
+        f"\\providecommand{{\\valSparseFaFiveIluTime}}{{{s['sparse_largest_fa5_ilu_sec']:.3f}}}",
+        f"\\providecommand{{\\valSparseFaFiveIluIters}}{{{s['sparse_largest_fa5_ilu_iters']}}}",
+        f"\\providecommand{{\\valSparseFaFiveExactIters}}{{{s['sparse_largest_fa5_exact_schur_iters']}}}",
+        f"\\providecommand{{\\valSparseMonoFill}}{{{s['sparse_largest_mono_fill_ratio']:.2f}}}",
+        f"\\providecommand{{\\valSparseFaFiveIluFill}}{{{s['sparse_largest_fa5_ilu_fill_ratio']:.1f}}}",
+        f"\\providecommand{{\\valSparseSpeedup}}{{{speedup:.2f}}}",
+        f"\\providecommand{{\\valSparseFillRed}}{{{fill_red:.1f}}}",
+        f"\\providecommand{{\\valSparseLargestUnshIters}}{{{largest_b['unshifted_ilu_iters']}}}",
+        f"\\providecommand{{\\valSparseLargestUnshTime}}{{{largest_b['unshifted_ilu_sec']:.3f}}}",
+        f"\\providecommand{{\\valSparseLargestSpdIters}}{{{largest_b['spd_iters']}}}",
+        f"\\providecommand{{\\valSparseLargestSpdTime}}{{{largest_b['spd_sec']:.3f}}}",
+        f"\\providecommand{{\\valSparseLargestExactTime}}{{{largest_b['fa5_exact_schur_sec']:.3f}}}",
+        "",
+        "% Part C summary (Low-damping wavenumber stress sweep, eta_bulk = 0.02)",
+        f"\\providecommand{{\\valWaveDofs}}{{{fmt_int_comma(part_c[0]['n_dof'])}}}",
+        f"\\providecommand{{\\valWaveEtaBulk}}{{{part_c[0]['eta_bulk']:.2f}}}",
+        f"\\providecommand{{\\valWaveSigma}}{{{part_c[0]['sigma_shift']:.3f}}}",
+        f"\\providecommand{{\\valWaveMinOmega}}{{{part_c[0]['omega']:.1f}}}",
+        f"\\providecommand{{\\valWaveMaxOmega}}{{{s['wave_max_omega']:.1f}}}",
+        f"\\providecommand{{\\valWaveMinSpdIters}}{{{part_c[0]['spd_iters']}}}",
+        f"\\providecommand{{\\valWaveMaxSpdIters}}{{{s['wave_max_omega_spd_iters']}}}",
+        f"\\providecommand{{\\valWaveMinExactIters}}{{{part_c[0]['fa5_exact_schur_iters']}}}",
+        f"\\providecommand{{\\valWaveMaxExactIters}}{{{s['wave_max_omega_fa5_exact_iters']}}}",
+        f"\\providecommand{{\\valWaveMinIluIters}}{{{part_c[0]['fa5_ilu_iters']}}}",
+        f"\\providecommand{{\\valWaveMaxIluIters}}{{{s['wave_max_omega_fa5_ilu_iters']}}}",
+        f"\\providecommand{{\\valWaveMaxUnshIters}}{{{s['wave_max_omega_unshifted_ilu_iters']}}}",
+        f"\\providecommand{{\\valWaveMinBnorm}}{{{part_c[0]['b12_fro_norm']:.4f}}}",
+        f"\\providecommand{{\\valWaveMaxBnorm}}{{{part_c[-1]['b12_fro_norm']:.4f}}}",
+        "",
+        "% Overshift ablation at omega = 12.0, eta_bulk = 0.02",
+        f"\\providecommand{{\\valOvershiftSigma}}{{{ablation[-1]['sigma']:.2f}}}",
+        f"\\providecommand{{\\valOvershiftExactIters}}{{{ablation[-1]['exact_iters']}}}",
+        f"\\providecommand{{\\valOvershiftIluIters}}{{{ablation[-1]['ilu_iters']}}}",
+        "",
+        "% Wave 1-3 Hilbert-space witness metrics",
+        f"\\providecommand{{\\valWaveOneGammaCrit}}{{{w1['numerical_witness']['gamma_crit']:.4f}}}",
+        f"\\providecommand{{\\valWaveTwoTauCrit}}{{{w2['numerical_witness']['tau_crit']:.1f}}}",
+        f"\\providecommand{{\\valWaveTwoDeltaEff}}{{{w2['numerical_witness']['delta_eff']:.4f}}}",
+        f"\\providecommand{{\\valWaveThreeOmega}}{{{w3_sweep[0]['omega']:.1f}}}",
+        f"\\providecommand{{\\valWaveThreeEtaBulk}}{{{w3_sweep[0]['eta_bulk']:.2f}}}",
+        f"\\providecommand{{\\valWaveThreeEtaImp}}{{{w3_sweep[0]['eta_imp']:.2f}}}",
+        f"\\providecommand{{\\valWaveThreeNegAOneOne}}{{{w3_sweep[0]['neg_re_A11']}}}",
+        f"\\providecommand{{\\valWaveThreeNegATwoTwoMin}}{{{min(r['neg_re_A22'] for r in w3_sweep)}}}",
+        f"\\providecommand{{\\valWaveThreeNegATwoTwoMax}}{{{max(r['neg_re_A22'] for r in w3_sweep)}}}",
+        f"\\providecommand{{\\valWaveThreeMinDofs}}{{{w3_sweep[0]['n_dof']}}}",
+        f"\\providecommand{{\\valWaveThreeMaxDofs}}{{{w3_sweep[-1]['n_dof']}}}",
+        f"\\providecommand{{\\valWaveThreeFlatIters}}{{{w3['mesh_refinement_3d_fsi']['max_gmres_iters']}}}",
+        f"\\providecommand{{\\valWaveThreeTauMin}}{{{w3['obstructions']['tau_min']:.1f}}}",
+        f"\\providecommand{{\\valWaveThreeTauMax}}{{{w3['obstructions']['tau_max']:.1f}}}",
+        f"\\providecommand{{\\valWaveThreeExactThresh}}{{{w3['obstructions']['exact_A11_tau_thresh']:.2f}}}",
+        f"\\providecommand{{\\valWitnessDeltaEff}}{{{w3_sweep[-1]['delta_eff']:.4f}}}",
+        f"\\providecommand{{\\valWitnessMaxQZeroNorm}}{{{max(r['q0_norm'] for r in w3_sweep):.4f}}}",
+        f"\\providecommand{{\\valWitnessMinFovDist}}{{{min(r['fov_dist_Rtau'] for r in w3_sweep if r['fov_dist_Rtau'] is not None):.4f}}}",
+        f"\\providecommand{{\\valWitnessMaxFovDist}}{{{max(r['fov_dist_Rtau'] for r in w3_sweep if r['fov_dist_Rtau'] is not None):.4f}}}",
+        "",
+        "% Part D ablation summary (D1 low-fill ILU shift reg + D2 two-sided tau-window)",
+        f"\\providecommand{{\\valPartDOneDofs}}{{{fmt_int_comma(d1['n_dof'])}}}",
+        f"\\providecommand{{\\valPartDOneOmega}}{{{d1['omega']:.1f}}}",
+        f"\\providecommand{{\\valPartDOneEtaBulk}}{{{d1['eta_bulk']:.3f}}}",
+        f"\\providecommand{{\\valPartDOneEtaImp}}{{{d1['eta_imp']:.3f}}}",
+        f"\\providecommand{{\\valPartDOneNegAOneOne}}{{{d1['neg_re_A11']}}}",
+        f"\\providecommand{{\\valPartDOneNegATwoTwo}}{{{d1['neg_re_A22']}}}",
+        f"\\providecommand{{\\valPartDOneDropTol}}{{{d1['drop_tol']:.2f}}}",
+        f"\\providecommand{{\\valPartDOneFillFactor}}{{{d1['fill_factor']:.1f}}}",
+        f"\\providecommand{{\\valPartDOneUnshIters}}{{{d1['rows'][0]['iters']}}}",
+        f"\\providecommand{{\\valPartDOneOptSigma}}{{{d1_opt['sigma']:.2f}}}",
+        f"\\providecommand{{\\valPartDOneOptIters}}{{{d1_opt['iters']}}}",
+        f"\\providecommand{{\\valPartDOneOvershiftSigma}}{{{d1['rows'][-1]['sigma']:.1f}}}",
+        f"\\providecommand{{\\valPartDOneOvershiftIters}}{{{d1['rows'][-1]['iters']}}}",
+        f"\\providecommand{{\\valPartDTwoDofs}}{{{d2['n_dof']}}}",
+        f"\\providecommand{{\\valPartDTwoOmega}}{{{d2['omega']:.1f}}}",
+        f"\\providecommand{{\\valPartDTwoEtaBulk}}{{{d2['eta_bulk']:.2f}}}",
+        f"\\providecommand{{\\valPartDTwoScale}}{{{int(round(d2['scale']))}}}",
+        f"\\providecommand{{\\valPartDTwoNegAOneOne}}{{{d2['neg_re_A11']}}}",
+        f"\\providecommand{{\\valPartDTwoNegATwoTwo}}{{{d2['neg_re_A22']}}}",
+        f"\\providecommand{{\\valPartDTwoPone}}{{{d2['p1']:.2f}}}",
+        f"\\providecommand{{\\valPartDTwoEtaS}}{{{d2['eta_S']:.2f}}}",
+        f"\\providecommand{{\\valPartDTwoDeltaS}}{{{d2['delta_S']:.1f}}}",
+        f"\\providecommand{{\\valPartDTwoCcoup}}{{{d2['c_coup']:.4f}}}",
+        f"\\providecommand{{\\valPartDTwoDleak}}{{{d2['d_leak']:.4f}}}",
+        f"\\providecommand{{\\valPartDTwoTauMin}}{{{d2['tau_min']:.2f}}}",
+        f"\\providecommand{{\\valPartDTwoTauMax}}{{{d2['tau_max']:.1f}}}",
+        f"\\providecommand{{\\valPartDTwoTauOpt}}{{{d2['tau_opt']:.2f}}}",
+        f"\\providecommand{{\\valPartDTwoDeltaEffOpt}}{{{d2['delta_eff_opt']:.4f}}}",
+        f"\\providecommand{{\\valPartDTwoOptFov}}{{{d2_opt['fov_dist_Rtau']:.4f}}}",
+        f"\\providecommand{{\\valPartDTwoOptSteps}}{{{d2_opt['gmres1_steps']}}}",
+        f"\\providecommand{{\\valPartDTwoFailSteps}}{{{d2_fail_steps}}}",
+        f"\\providecommand{{\\valPartDTwoFullGmresMin}}{{{min(d2_full_iters)}}}",
+        f"\\providecommand{{\\valPartDTwoFullGmresMax}}{{{max(d2_full_iters)}}}",
+    ]
+    (GEN_DIR / "macros.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    # Part A table rows (all preconditioned solvers stop on preconditioned residual <= 1e-8)
+    dthb_rows = []
+    for r in part_a:
+        gx, gy, gz = r["grid"]
+        grid_tex = f"${gx}{{\\times}}{gy}{{\\times}}{gz}$"
+        reg_tex = "Sub-res." if r["regime"] == "sub_resonant" else "Above res."
+        unp_tex = f"{r['iters_unpreconditioned']}" + ("" if r["conv_unpreconditioned"] else "$^*$")
+        spd_tex = f"{r['iters_spd_block']}" + ("" if r["conv_spd_block"] else "$^*$")
+        unsh_tex = f"{r['iters_unshifted_euclid']}"
+        fa5_tex = f"\\textbf{{{r['iters_fa5_weighted_schur']}}}"
+        err_tex = f"${fmt_tex_sci(r['err_spd_block'], 1)}$ / ${fmt_tex_sci(r['err_fa5_vs_direct'], 1)}$"
+        tr_tex = f"{r['transmission_ratio_fa5']:.4f}"
+        dthb_rows.append(
+            f"{grid_tex} & ${r['p']}$ & ${int(r['omega'])}$ ({reg_tex}) & ${r['n_dof']}$ & "
+            f"{unp_tex} & {spd_tex} & {unsh_tex} & {fa5_tex} & {err_tex} & {tr_tex} \\\\"
+        )
+    (GEN_DIR / "dthb_rows.tex").write_text("\n".join(dthb_rows) + "\n\\bottomrule\n", encoding="utf-8")
+
+    # Part B table rows (including SPD and Unshifted ILU runtimes)
+    sparse_rows = []
+    for r in part_b:
+        sparse_rows.append(
+            f"${r['n_elem']}$ & ${fmt_int_comma(r['n_dof'])}$ & "
+            f"${r['mono_lu_sec']:.3f}$ & ${r['mono_fill_ratio']:.2f}{{\\times}}$ & "
+            f"${r['spd_iters']}$ (${r['spd_sec']:.3f}$\\,s) & "
+            f"${r['unshifted_ilu_iters']}$ (${r['unshifted_ilu_sec']:.3f}$\\,s) & "
+            f"${r['fa5_ilu_iters']}$ (${r['fa5_ilu_sec']:.3f}$\\,s, ${r['fa5_ilu_fill_ratio']:.2f}{{\\times}}$) & "
+            f"\\textbf{{{r['fa5_exact_schur_iters']}}} (${r['fa5_exact_schur_sec']:.3f}$\\,s) \\\\"
+        )
+    (GEN_DIR / "sparse_rows.tex").write_text("\n".join(sparse_rows) + "\n\\bottomrule\n", encoding="utf-8")
+
+    # Part C table rows (including #neg(Re A11, Re A22))
+    wave_rows = []
+    for r in part_c:
+        neg_tex = f"$({r['neg_re_A11']},\\,{r['neg_re_A22']})$"
+        wave_rows.append(
+            f"${r['omega']:.1f}$ & {neg_tex} & ${r['b12_fro_norm']:.4f}$ & ${r['spd_iters']}$ & "
+            f"${r['unshifted_ilu_iters']}$ & ${r['fa5_ilu_iters']}$ (${r['fa5_ilu_fill_ratio']:.2f}{{\\times}}$) & "
+            f"\\textbf{{{r['fa5_exact_schur_iters']}}} (${r['fa5_exact_schur_sec']:.3f}$\\,s) \\\\"
+        )
+    (GEN_DIR / "wave_rows.tex").write_text("\n".join(wave_rows) + "\n\\bottomrule\n", encoding="utf-8")
+
+    # Section 6.1 witness table rows (from wave_3_results.json)
+    witness_rows = []
+    for r in w3_sweep:
+        fov_tex = f"${r['fov_dist_Rtau']:.4f}$" if r["fov_dist_Rtau"] is not None else "---"
+        neg_tex = f"$({r['neg_re_A11']},{r['neg_re_A22']})$"
+        witness_rows.append(
+            f"${r['n']}$ & ${r['n_dof']}$ & {neg_tex} & ${r['c_coup']:.4f}$ & ${r['d_leak']:.4f}$ & "
+            f"${r['tau_good']:.4f}$ & ${r['delta_eff']:.4f}$ & {fov_tex} & "
+            f"${r['q0_norm']:.4f}$ & \\textbf{{{r['gmres_iters_1e8']}}} \\\\"
+        )
+    (GEN_DIR / "witness_rows.tex").write_text("\n".join(witness_rows) + "\n\\bottomrule\n", encoding="utf-8")
+
+    # Part D ablation subtables (D1 low-fill ILU shift reg + D2 strong-coupling tau-window)
+    d1_lines = [
+        "\\resizebox{\\linewidth}{!}{%",
+        "\\begin{tabular}{rcccc}",
+        "\\toprule",
+        "\\multicolumn{5}{l}{\\textbf{(a) D1: Low-fill zero-pivot ILU shift regularization} "
+        f"(${fmt_int_comma(d1['n_dof'])}$ DOFs, $\\omega={d1['omega']:.1f}$, "
+        f"$\\#{{-}}=({d1['neg_re_A11']},{d1['neg_re_A22']})$, $\\eta_{{\\mathrm{{bulk}}}}={d1['eta_bulk']:.3f}$)}} \\\\",
+        "\\midrule",
+        "$\\sigma$ & GMRES iters & Converged & Solve time (s) & Final rel.\\ res. \\\\",
+        "\\midrule",
+    ]
+    for r in d1["rows"]:
+        sig_tex = "0" if r["sigma"] == 0.0 else f"{r['sigma']:.4f}".rstrip("0").rstrip(".")
+        it_tex = f"\\textbf{{{r['iters']}}}" if r["iters"] == d1_opt["iters"] else f"{r['iters']}"
+        conv_tex = "Yes" if r["conv"] else "No"
+        d1_lines.append(
+            f"${sig_tex}$ & {it_tex} & {conv_tex} & ${r['sec']:.3f}$ & ${fmt_tex_sci(r['final_rel_res'], 2)}$ \\\\"
+        )
+    d1_lines.extend(["\\bottomrule", "\\end{tabular}}"])
+
+    regime_labels = {
+        "underweighted": "Under-weighted ($\\tau < \\tau_{\\min}$)",
+        "euclidean_unit": "Unweighted Euclidean ($\\tau = 1 < \\tau_{\\min}$)",
+        "in_window_2tau_min": "In-window ($\\tau = 2\\tau_{\\min}$)",
+        "overweighted": "Over-weighted ($\\tau > \\tau_{\\max}$)",
+    }
+    d2_lines = [
+        "\\resizebox{\\linewidth}{!}{%",
+        "\\begin{tabular}{lccccc}",
+        "\\toprule",
+        "\\multicolumn{6}{l}{\\textbf{(b) D2: Two-sided $\\tau$-window necessity} "
+        f"(${d2['n_dof']}$ DOFs, $\\omega={d2['omega']:.1f}$, $\\#{{-}}=({d2['neg_re_A11']},{d2['neg_re_A22']})$, "
+        f"window $({d2['tau_min']:.2f},\\,{d2['tau_max']:.1f})$)}} \\\\",
+        "\\midrule",
+        "Regime & $\\tau$ & $\\dist(0, W_{R_\\tau})$ & GMRES(1) & Full GMRES & GMRES(1) rel.\\ res. \\\\",
+        "\\midrule",
+    ]
+    for r in d2["rows"]:
+        reg_tex = regime_labels.get(r["regime"], tex_escape_tt(r["regime"]))
+        tau_val = r["tau"]
+        if tau_val >= 100.0:
+            tau_tex = fmt_int_comma(int(round(tau_val)))
+        elif tau_val in (0.05, 1.0):
+            tau_tex = f"{tau_val:.2f}".rstrip("0").rstrip(".")
+        else:
+            tau_tex = f"{tau_val:.4f}"
+        steps_tex = f"\\textbf{{{r['gmres1_steps']}}}" if r["gmres1_conv"] else f"{r['gmres1_steps']}$^*$"
+        full_tex = f"{r['full_gmres_iters']}"
+        d2_lines.append(
+            f"{reg_tex} & ${tau_tex}$ & ${r['fov_dist_Rtau']:.4f}$ & {steps_tex} & {full_tex} & "
+            f"${fmt_tex_sci(r['gmres1_rel_res'], 2)}$ \\\\"
+        )
+    d2_lines.extend(["\\bottomrule", "\\end{tabular}}"])
+
+    (GEN_DIR / "ablation_rows.tex").write_text(
+        "\n".join(d1_lines + ["", "\\vspace{0.7em}", ""] + d2_lines) + "\n",
+        encoding="utf-8",
+    )
+
+
+def generate_traceability_table() -> None:
+    """Emit generated/traceability_table.tex strictly from facts/lean_traceability.toml."""
+    data = tomllib.loads(TRACE_TOML.read_text(encoding="utf-8"))
+    rows = []
+    for lem in data["lemmas"]:
+        lbl = lem["latex_label"]
+        ref_cmd = f"\\ref{{{lbl}}}"
+        status = lem["status"].capitalize()
+        mod_short = lem["module"].replace("FaMathlib.FA5.", "")
+        sha = lem["source_sha256"][:12]
+        decls = ", ".join(
+            tex_escape_tt(d.replace("FaMathlib.FA5.", ""))
+            for d in lem["verified_decls"][:3]
+        )
+        if len(lem["verified_decls"]) > 3:
+            decls += f", (+{len(lem['verified_decls']) - 3})"
+        structs_list = [
+            f"\\texttt{{{tex_escape_tt(s.replace('FaMathlib.FA5.', ''))}}}"
+            for s in lem["bridge_structures"]
+        ]
+        structs = ", ".join(structs_list) if structs_list else "---"
+        rows.append(
+            f"{ref_cmd} & {status} & \\texttt{{{tex_escape_tt(mod_short)}}} & "
+            f"\\texttt{{{decls}}} & {structs} & \\texttt{{{sha}}} \\\\"
+        )
+
+    table_tex = "\n".join([
+        "\\begin{table}[htbp]",
+        "\\centering",
+        "\\caption{Machine-checked theorem-to-Lean~4 traceability certificate across all five verified modules in \\texttt{FaMathlib.FA5} (zero \\texttt{sorry}, axioms restricted to standard classical logic).}",
+        "\\label{tab:lean_traceability}",
+        "\\scriptsize",
+        "\\setlength{\\tabcolsep}{4pt}",
+        "\\resizebox{\\linewidth}{!}{%",
+        "\\begin{tabular}{lll>{\\raggedright\\arraybackslash}p{7.8cm}>{\\raggedright\\arraybackslash}p{3.6cm}l}",
+        "\\toprule",
+        "Ref. & Status & Module & Verified declaration(s) & Bridge structure(s) & SHA-256 (12) \\\\",
+        "\\midrule",
+        *rows,
+        "\\bottomrule",
+        "\\end{tabular}}",
+        "\\end{table}",
+    ])
+    (GEN_DIR / "traceability_table.tex").write_text(table_tex + "\n", encoding="utf-8")
+
+
+def plot_fig1_geometry_and_fov() -> None:
+    """2-panel conceptual schematic: 3D two-chamber FSI domain + complex FOV dichotomy."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.4), gridspec_kw={"width_ratios": [1.05, 1.15]})
+
+    # Panel (a): 3D Two-Chamber Acoustic Cavity + Immersed Plate
+    ax1.set_xlim(-0.15, 1.32)
+    ax1.set_ylim(-0.12, 1.18)
+    ax1.axis("off")
+    ax1.set_title("(a) 3D Two-Chamber Acoustic Cavity & Immersed Plate", fontweight="bold", pad=8)
+
+    # Outer front face + oblique depth
+    dx, dy = 0.22, 0.16
+    # Chamber A (lower) & Chamber B (upper)
+    chA = patches.Polygon([(0, 0), (0.85, 0), (0.85, 0.44), (0, 0.44)],
+                          facecolor="#E0F2FE", edgecolor=OI_BLUE, lw=1.4, alpha=0.75)
+    chB = patches.Polygon([(0, 0.48), (0.85, 0.48), (0.85, 0.92), (0, 0.92)],
+                          facecolor="#ECFDF5", edgecolor=OI_GREEN, lw=1.4, alpha=0.65)
+    ax1.add_patch(chA)
+    ax1.add_patch(chB)
+
+    # Oblique side & top faces for 3D depth
+    side_A = patches.Polygon([(0.85, 0), (0.85 + dx, dy), (0.85 + dx, 0.44 + dy), (0.85, 0.44)],
+                             facecolor="#BAE6FD", edgecolor=OI_BLUE, lw=1.1, alpha=0.65)
+    side_B = patches.Polygon([(0.85, 0.48), (0.85 + dx, 0.48 + dy), (0.85 + dx, 0.92 + dy), (0.85, 0.92)],
+                             facecolor="#D1FAE5", edgecolor=OI_GREEN, lw=1.1, alpha=0.60)
+    top_B = patches.Polygon([(0, 0.92), (0.85, 0.92), (0.85 + dx, 0.92 + dy), (dx, 0.92 + dy)],
+                            facecolor="#F0FDF4", edgecolor=OI_GREEN, lw=1.1, alpha=0.75)
+    ax1.add_patch(side_A)
+    ax1.add_patch(side_B)
+    ax1.add_patch(top_B)
+
+    # Immersed Reissner-Mindlin plate at z = 0.5
+    plate = patches.Polygon([(0, 0.44), (0.85, 0.44), (0.85 + dx, 0.44 + dy), (dx, 0.44 + dy)],
+                            facecolor=OI_VERM, edgecolor="#9A3412", lw=1.5, alpha=0.45)
+    ax1.add_patch(plate)
+    ax1.plot([0, 0.85], [0.46, 0.46], color=OI_VERM, lw=3.0)
+
+    # Acoustic source blob in Chamber A
+    src = patches.Circle((0.42, 0.22), 0.085, facecolor=OI_ORANGE, edgecolor=OI_VERM, lw=1.2, alpha=0.85)
+    ax1.add_patch(src)
+    ax1.text(0.42, 0.22, r"$q_{\mathrm{src}}$", ha="center", va="center", fontsize=8.5, fontweight="bold", color=OI_DARK)
+
+    # Labels
+    ax1.text(0.42, 0.06, r"Chamber A ($\Omega_f^-$): fluid $(\mathbf{u}_f, p_A)$", ha="center", fontsize=8.3, color=OI_BLUE, fontweight="bold")
+    ax1.text(0.42, 0.78, r"Chamber B ($\Omega_f^+$): transmitted $p_B$", ha="center", fontsize=8.3, color=OI_GREEN, fontweight="bold")
+    ax1.text(0.56, 0.53, r"Plate $\Gamma_I$ ($w,\theta_x,\theta_y$)", ha="center", fontsize=8.3, color="#9A3412", fontweight="bold")
+
+    # Coupling arrows across plate
+    ax1.annotate("", xy=(0.18, 0.53), xytext=(0.18, 0.37),
+                 arrowprops=dict(arrowstyle="<->", color=OI_DARK, lw=1.4))
+    ax1.text(0.16, 0.31, r"$B_{12}, B_{21}$", fontsize=8.0, ha="center", color=OI_DARK)
+
+    # Inlet / Outlet impedance arrows
+    ax1.annotate(r"Inlet $x=0$" + "\n" + r"($\eta_{\mathrm{imp}}$)", xy=(0.0, 0.70), xytext=(-0.14, 0.70),
+                 ha="center", va="center", fontsize=7.5, color=OI_DARK,
+                 arrowprops=dict(arrowstyle="->", color=OI_DARK, lw=1.0))
+    ax1.annotate(r"Outlet $x=1$" + "\n" + r"($\eta_{\mathrm{imp}}$)", xy=(0.85 + dx, 0.70), xytext=(1.19, 0.70),
+                 ha="center", va="center", fontsize=7.5, color=OI_DARK,
+                 arrowprops=dict(arrowstyle="->", color=OI_DARK, lw=1.0))
+
+    # Block ordering legend box
+    ax1.text(0.42, -0.08,
+             r"Block 1: plate $A_{11}=S_{\mathrm{dyn}}$  |  Block 2: fluid $(\mathbf{u}_f,p)$ cavity $A_{22}$",
+             ha="center", fontsize=7.8, color=OI_DARK,
+             bbox=dict(boxstyle="round,pad=0.3", facecolor=OI_LIGHT, edgecolor=OI_GREY, lw=0.8))
+
+    # Panel (b): Complex Field of Values W(P^-1 A) vs W_{R_tau}(M_L^-1 A)
+    ax2.set_title(r"(b) Complex Field of Values: SPD Failure vs. $R_\tau$ Shifted-Schur", fontweight="bold", pad=8)
+    ax2.axhline(0.0, color=OI_GREY, lw=0.9, zorder=1)
+    ax2.axvline(0.0, color=OI_GREY, lw=0.9, zorder=1)
+
+    th = np.linspace(0, 2 * np.pi, 300)
+    # SPD FOV enclosing origin for |gamma| >= gamma_crit
+    spd_x = 0.12 + 1.05 * np.cos(th)
+    spd_y = 0.22 + 0.52 * np.sin(th)
+    ax2.fill(spd_x, spd_y, facecolor=OI_VERM, alpha=0.14, zorder=2)
+    ax2.plot(spd_x, spd_y, color=OI_VERM, ls="--", lw=1.8, label=r"Hermitian SPD $W_P(P^{-1}A)$ ($|\gamma|\geq\gamma_{\mathrm{crit}}$)", zorder=3)
+
+    # FA-5 Weighted Shifted-Schur FOV separated from 0
+    fa5_x = 0.92 + 0.48 * np.cos(th)
+    fa5_y = 0.10 + 0.36 * np.sin(th)
+    ax2.fill(fa5_x, fa5_y, facecolor=OI_BLUE, alpha=0.22, zorder=4)
+    ax2.plot(fa5_x, fa5_y, color=OI_BLUE, lw=2.1, label=r"FA-5 $W_{R_\tau}(M_L^{-1}A)$ ($\tau \in (\tau_{\min},\tau_{\max})$)", zorder=5)
+
+    # Over-weighted or under-weighted R_tau (tau outside window) touching 0
+    bad_x = 0.45 + 0.56 * np.cos(th)
+    bad_y = 0.0 + 0.32 * np.sin(th)
+    ax2.plot(bad_x, bad_y, color=OI_ORANGE, ls=":", lw=1.7, label=r"Outside $\tau$-window or $\sigma \gg \eta_S$", zorder=4)
+
+    # Separation half-plane line Re(z) = delta_eff
+    delta_eff = 0.44
+    ax2.axvline(delta_eff, color=OI_GREEN, ls="-.", lw=1.5, zorder=4)
+    ax2.annotate("", xy=(delta_eff, -0.58), xytext=(0.0, -0.58),
+                 arrowprops=dict(arrowstyle="<->", color=OI_GREEN, lw=1.5))
+    ax2.text(0.22, -0.71, r"$\delta_{\mathrm{eff}} > 0$", ha="center", fontsize=8.5, color=OI_GREEN, fontweight="bold")
+
+    # Origin marker
+    ax2.scatter([0.0], [0.0], color="#111827", s=42, zorder=6)
+    ax2.text(-0.07, -0.10, r"$0$", fontsize=9.5, fontweight="bold", ha="right", color="#111827")
+
+    ax2.text(-0.55, 0.80, r"$0 \in W_P(P^{-1}A)$ (GMRES stalls)", fontsize=7.8, color=OI_VERM, fontweight="bold", ha="center")
+    ax2.text(0.95, 0.14, r"$0 \notin W_{R_\tau}$" + "\n" + r"$(\eta_S/(\eta_S+\sigma))$", fontsize=7.8, color=OI_BLUE, fontweight="bold", ha="center")
+
+    ax2.set_xlim(-1.05, 1.55)
+    ax2.set_ylim(-0.88, 0.96)
+    ax2.set_xlabel(r"$\mathrm{Re}(z)$")
+    ax2.set_ylabel(r"$\mathrm{Im}(z)$")
+    ax2.legend(loc="lower right", frameon=True, framealpha=0.92)
+
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "fig_fsi_geometry_fov.pdf")
+    plt.close(fig)
+
+
+def plot_fig2_tau_window_and_obstructions(w1: dict, w3: dict) -> None:
+    """2-panel theory & sharpness figure: two-sided tau-window + gamma_crit FOV collapse."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.2))
+
+    # Panel (a): Two-sided tau-window delta_eff(tau)
+    a, d = 1.6, 0.4  # wave_3 witness parameters: a*d = 0.64 < 1 -> window (1.0, 16.0)
+    p1, dS = 1.0, 1.0
+    tau_min = w3["obstructions"]["tau_min"]
+    tau_max = w3["obstructions"]["tau_max"]
+    tau_ex = w3["obstructions"]["exact_A11_tau_thresh"]
+
+    taus = np.logspace(np.log10(0.25), np.log10(40.0), 400)
+    c_comb_inex = a / np.sqrt(taus) + np.sqrt(taus) * d
+    delta_inex = np.maximum(0.0, 0.5 * (p1 + dS - np.sqrt((p1 - dS) ** 2 + c_comb_inex ** 2)))
+    # Exact A11 (d = 0)
+    c_comb_ex = a / np.sqrt(taus)
+    delta_ex = np.maximum(0.0, 0.5 * (p1 + dS - np.sqrt((p1 - dS) ** 2 + c_comb_ex ** 2)))
+    # Strong leakage a*d >= 1 (a=2.0, d=0.6)
+    delta_bad = np.zeros_like(taus)
+
+    ax1.semilogx(taus, delta_ex, color=OI_SKY, lw=1.9, ls="--", label=r"Exact $A_{11}$ ($D=0$, $\tau > a^2/4 = 0.64$)")
+    ax1.semilogx(taus, delta_inex, color=OI_BLUE, lw=2.3, label=r"Inexact $A_{11}$ ($d=0.4$, window $(1, 16)$)")
+    ax1.semilogx(taus, delta_bad, color=OI_VERM, lw=1.8, ls=":", label=r"Strong leakage ($a d = 1.2 \geq 1$): $\delta_{\mathrm{eff}}=0$")
+
+    # Shaded admissible window
+    ax1.axvspan(tau_min, tau_max, color=OI_BLUE, alpha=0.10)
+    ax1.axvline(tau_min, color=OI_GREEN, ls="-.", lw=1.3)
+    ax1.axvline(tau_max, color=OI_ORANGE, ls="-.", lw=1.3)
+
+    # Plot wave_3 witness points
+    for row in w3["obstructions"]["two_sided_tau_window_sweep"]:
+        ax1.scatter([row["tau"]], [row["fov_dist_Rtau"]], color=OI_DARK, s=28, zorder=5)
+
+    ax1.annotate(r"$\tau_{\min}=1$", xy=(tau_min, 0.02), xytext=(0.45, 0.14),
+                 fontsize=8.0, color=OI_GREEN, fontweight="bold",
+                 arrowprops=dict(arrowstyle="->", color=OI_GREEN, lw=1.0))
+    ax1.annotate(r"$\tau_{\max}=16$", xy=(tau_max, 0.02), xytext=(20.0, 0.14),
+                 fontsize=8.0, color=OI_ORANGE, fontweight="bold",
+                 arrowprops=dict(arrowstyle="->", color=OI_ORANGE, lw=1.0))
+    ax1.text(4.0, 0.04, r"Admissible $\tau$-window", ha="center", fontsize=8.0, color=OI_BLUE, fontweight="bold")
+
+    ax1.set_xlabel(r"Block Riesz weight $\tau$")
+    ax1.set_ylabel(r"Coercivity margin $\delta_{\mathrm{eff}}(\tau)$ / $\mathrm{dist}(0, W_{R_\tau})$")
+    ax1.set_title(r"(a) Two-Sided $\tau$-Window Under Inexact Block-1 Solves", fontweight="bold", pad=8)
+    ax1.set_ylim(-0.03, 0.55)
+    ax1.legend(loc="upper left", frameon=True, framealpha=0.92)
+
+    # Panel (b): Hermitian SPD FOV distance collapse across gamma / gamma_crit
+    sweep = w1["numerical_witness"]["coupling_sweep"]
+    ratios = [r["gamma_over_gamma_crit"] for r in sweep]
+    styles = [
+        ("identity", "Identity $P = I$", OI_BLUE, "o", "-"),
+        ("diagonal_scaled", "Diagonal SPD", OI_GREEN, "s", "--"),
+        ("coupled_hermitian_spd", "Coupled Hermitian SPD", OI_ORANGE, "^", "-."),
+        ("high_contrast_spd", "High-contrast SPD", OI_VERM, "d", ":"),
+    ]
+    for key, label, col, mk, ls in styles:
+        vals = [r["fov_distances_by_P"][key] for r in sweep]
+        ax2.plot(ratios, vals, color=col, marker=mk, ls=ls, lw=1.8, ms=5.5, label=label)
+
+    ax2.axvline(1.0, color=OI_DARK, ls="--", lw=1.3)
+    ax2.text(1.03, 0.27, r"$|\gamma| = \gamma_{\mathrm{crit}}$" + "\n" + r"($0 \in W_P$ for all SPD $P$)",
+             fontsize=8.0, color=OI_DARK, fontweight="bold")
+    ax2.set_xlabel(r"Normalized skew coupling $|\gamma| / \gamma_{\mathrm{crit}}$")
+    ax2.set_ylabel(r"$\mathrm{dist}(0, W_P(P^{-1}A))$")
+    ax2.set_title(r"(b) SPD Origin-Enclosure Dichotomy Above $\gamma_{\mathrm{crit}}$", fontweight="bold", pad=8)
+    ax2.set_ylim(-0.02, 0.37)
+    ax2.legend(loc="upper right", frameon=True, framealpha=0.92)
+
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "fig_tau_window_and_obstructions.pdf")
+    plt.close(fig)
+
+
+def plot_fig3_dthb_and_sparse(bench: dict) -> None:
+    """2-panel quantitative benchmark figure from fa5_3d_vibroacoustic_results.json Parts A & B."""
+    part_a = bench["part_a_dthb_3d_vibroacoustics"]
+    part_b = bench["part_b_sparse_3d_fem_ladder"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.4, 4.4))
+
+    # Panel (a): Part A Real 3D D-THB Two-Chamber + Plate FSI GMRES Iterations
+    x = np.arange(len(part_a))
+    w = 0.20
+    labels = [
+        f"({r['grid'][0]},{r['grid'][1]},{r['grid'][2]})\np={r['p']}, {int(r['omega'])}"
+        for r in part_a
+    ]
+    it_unp = [r["iters_unpreconditioned"] for r in part_a]
+    it_spd = [r["iters_spd_block"] for r in part_a]
+    it_unsh = [r["iters_unshifted_euclid"] for r in part_a]
+    it_fa5 = [r["iters_fa5_weighted_schur"] for r in part_a]
+
+    b1 = ax1.bar(x - 1.5 * w, it_unp, width=w, color=OI_GREY, label="Unpreconditioned (400 = stall)")
+    b2 = ax1.bar(x - 0.5 * w, it_spd, width=w, color=OI_VERM, label=r"Hermitian SPD ($R_{\mathrm{spd}}$-GMRES)")
+    b3 = ax1.bar(x + 0.5 * w, it_unsh, width=w, color=OI_ORANGE, label=r"Unshifted ($\ell_2$-precond.)")
+    b4 = ax1.bar(x + 1.5 * w, it_fa5, width=w, color=OI_BLUE, label=r"FA-5 Shifted-Schur ($R_\tau$-GMRES)")
+
+    ax1.set_yscale("log")
+    ax1.set_ylim(1.5, 900)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels, fontsize=7.5)
+    ax1.set_ylabel("GMRES iterations to rel. residual $10^{-8}$ (log)")
+    ax1.set_title(f"(a) Real 3D D-THB Plate–Cavity FSI ({part_a[0]['n_dof']}–{bench['summary']['dthb_max_dofs']} DOFs)", fontweight="bold", pad=8)
+
+    # Annotate FA-5 and SPD bar values cleanly without touching adjacent grey bars
+    for rect, val in zip(b4, it_fa5):
+        ax1.text(rect.get_x() + rect.get_width() / 2.0, val * 1.18, f"{val}",
+                 ha="center", va="bottom", fontsize=7.5, fontweight="bold", color=OI_BLUE)
+    for rect, val in zip(b2, it_spd):
+        ax1.text(rect.get_x() + rect.get_width() * 0.72, val * 1.13, f"{val}",
+                 ha="center", va="bottom", fontsize=6.6, color=OI_VERM,
+                 bbox=dict(boxstyle="round,pad=0.06", facecolor="white", edgecolor="none", alpha=0.85))
+
+    ax1.legend(loc="upper left", ncol=2, frameon=True, framealpha=0.92, fontsize=6.9)
+
+    # Panel (b): Part B Sparse 3D FEM Ladder (490..21,870 DOFs)
+    dofs = np.array([r["n_dof"] for r in part_b], dtype=float)
+    mono_fill = np.array([r["mono_fill_ratio"] for r in part_b], dtype=float)
+    ilu_fill = np.array([r["fa5_ilu_fill_ratio"] for r in part_b], dtype=float)
+    mono_sec = np.array([r["mono_lu_sec"] for r in part_b], dtype=float)
+    ilu_sec = np.array([r["fa5_ilu_sec"] for r in part_b], dtype=float)
+
+    l1, = ax2.plot(dofs, mono_fill, color=OI_VERM, marker="o", lw=2.2, ms=5.5,
+                   label="Monolithic LU fill-in ratio (left)")
+    l2, = ax2.plot(dofs, ilu_fill, color=OI_BLUE, marker="s", lw=2.2, ms=5.5,
+                   label="FA-5 ILU fill-in ratio (left)")
+    ax2.set_xlabel("Total coupled 3D FEM DOFs ($n_{\\mathrm{elem}} = 8 \\dots 28$)")
+    ax2.set_ylabel(r"Factor fill-in ratio $\mathrm{nnz}(\mathrm{LU})/\mathrm{nnz}(A)$", color=OI_DARK)
+    ax2.set_ylim(0, 72)
+    ax2.set_xlim(0, 23800)
+
+    ax2_r = ax2.twinx()
+    ax2_r.spines["top"].set_visible(False)
+    l3, = ax2_r.plot(dofs, mono_sec, color=OI_ORANGE, marker="^", ls="--", lw=1.9, ms=5.5,
+                     label="Monolithic LU solve time (right)")
+    l4, = ax2_r.plot(dofs, ilu_sec, color=OI_GREEN, marker="D", ls="--", lw=1.9, ms=5.5,
+                     label="FA-5 ILU GMRES time (right)")
+    ax2_r.set_ylabel("Wall-clock solve time (s)", color=OI_DARK)
+    ax2_r.set_ylim(0, max(5.2, float(mono_sec[-1]) * 1.25))
+
+    fill_red = float(mono_fill[-1] / ilu_fill[-1])
+    speedup = float(mono_sec[-1] / ilu_sec[-1])
+
+    # Annotate 21,870-DOF endpoint values cleanly without axis/curve overlap
+    ax2.annotate(f"${mono_fill[-1]:.2f}{{\\times}}$", xy=(dofs[-1], mono_fill[-1]),
+                 xytext=(19200, 66.5), ha="center",
+                 fontsize=8.0, fontweight="bold", color=OI_VERM,
+                 arrowprops=dict(arrowstyle="->", color=OI_VERM, lw=0.9))
+    ax2.annotate(f"${ilu_fill[-1]:.1f}{{\\times}}$ (${fill_red:.1f}{{\\times}}$ smaller)", xy=(dofs[-1], ilu_fill[-1]),
+                 xytext=(17500, 14.5), ha="center",
+                 fontsize=7.7, fontweight="bold", color=OI_BLUE,
+                 bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="none", alpha=0.92),
+                 arrowprops=dict(arrowstyle="->", color=OI_BLUE, lw=0.9))
+    ax2_r.annotate(f"{mono_sec[-1]:.2f} s", xy=(dofs[-1], mono_sec[-1]),
+                   xytext=(21300, float(mono_sec[-1]) + 0.45), ha="right",
+                   fontsize=8.0, fontweight="bold", color=OI_ORANGE,
+                   bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.88),
+                   arrowprops=dict(arrowstyle="->", color=OI_ORANGE, lw=0.9))
+    ax2_r.annotate(f"{ilu_sec[-1]:.2f} s (${speedup:.2f}{{\\times}}$ faster)", xy=(dofs[-1], ilu_sec[-1]),
+                   xytext=(16800, float(ilu_sec[-1]) + 0.75), ha="center",
+                   fontsize=7.7, fontweight="bold", color=OI_GREEN,
+                   bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="none", alpha=0.92),
+                   arrowprops=dict(arrowstyle="->", color=OI_GREEN, lw=0.9))
+
+    ax2.set_title(f"(b) Sparse 3D FEM Ladder (Exact Schur = {part_b[-1]['fa5_exact_schur_iters']} iters flat)", fontweight="bold", pad=8)
+    lines = [l1, l2, l3, l4]
+    ax2.legend(lines, [ln.get_label() for ln in lines], loc="upper left", frameon=True, framealpha=0.92, fontsize=7.2)
+
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "fig_dthb_and_sparse_scaling.pdf")
+    plt.close(fig)
+
+
+def plot_fig4_wavenumber_and_shift(bench: dict, ablation: list[dict]) -> None:
+    """2-panel quantitative plot from Part C low-damping wavenumber sweep + overshift ablation."""
+    part_c = bench["part_c_wavenumber_low_damping_sweep"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.3))
+
+    # Panel (a): Low-damping wavenumber sweep (eta_bulk = 0.02)
+    omegas = [r["omega"] for r in part_c]
+    spd_it = [r["spd_iters"] for r in part_c]
+    unsh_it = [r["unshifted_ilu_iters"] for r in part_c]
+    ilu_it = [r["fa5_ilu_iters"] for r in part_c]
+    ex_it = [r["fa5_exact_schur_iters"] for r in part_c]
+
+    ax1.plot(omegas, spd_it, color=OI_VERM, marker="o", lw=2.2, ms=6, label="Hermitian SPD block")
+    ax1.plot(omegas, unsh_it, color=OI_ORANGE, marker="^", ls="--", lw=1.8, ms=5.5, label="Unshifted ILU")
+    ax1.plot(omegas, ilu_it, color=OI_GREEN, marker="s", lw=2.0, ms=5.5, label=r"FA-5 ILU ($\sigma = 0.005$)")
+    ax1.plot(omegas, ex_it, color=OI_BLUE, marker="D", lw=2.3, ms=5.5, label=r"FA-5 Exact Schur ($\sigma = 0.005$)")
+
+    ax1.annotate(f"{spd_it[-1]}", xy=(omegas[-1], spd_it[-1]), xytext=(omegas[-1] - 0.9, spd_it[-1] + 3),
+                 fontsize=8.0, fontweight="bold", color=OI_VERM)
+    ax1.annotate(f"{ilu_it[-1]}", xy=(omegas[-1], ilu_it[-1]), xytext=(omegas[-1] - 0.8, ilu_it[-1] + 5),
+                 fontsize=8.0, fontweight="bold", color=OI_GREEN)
+    ax1.annotate(f"{ex_it[-1]}", xy=(omegas[-1], ex_it[-1]), xytext=(omegas[-1] - 0.6, ex_it[-1] + 5),
+                 fontsize=8.0, fontweight="bold", color=OI_BLUE)
+
+    ax1.set_xlabel(r"Angular frequency $\omega$ ($\eta_{\mathrm{bulk}} = 0.02$, $4{,}050$ DOFs)")
+    ax1.set_ylabel("GMRES iterations to rel. residual $10^{-8}$")
+    ax1.set_title(r"(a) Low-Damping Wavenumber Stress Sweep ($\sigma = 0.25\,\eta_{\mathrm{bulk}}$)", fontweight="bold", pad=8)
+    ax1.set_ylim(0, 118)
+    ax1.legend(loc="upper left", frameon=True, framealpha=0.92)
+
+    # Panel (b): Shift ceiling ablation at omega = 12.0, eta_bulk = 0.02
+    sigs = [r["sigma"] for r in ablation]
+    ex_ab = [r["exact_iters"] for r in ablation]
+    ilu_ab = [r["ilu_iters"] for r in ablation]
+
+    ax2.semilogx(sigs, ilu_ab, color=OI_GREEN, marker="s", lw=2.2, ms=6, label="FA-5 ILU Schur")
+    ax2.semilogx(sigs, ex_ab, color=OI_BLUE, marker="D", lw=2.3, ms=6, label="FA-5 Exact Schur")
+
+    ax2.axvline(0.005, color=OI_BLUE, ls=":", lw=1.4)
+    ax2.axvline(0.02, color=OI_VERM, ls="--", lw=1.5)
+    ax2.text(0.0055, 66, r"$\sigma = 0.25\,\eta_{\mathrm{bulk}}$", fontsize=7.8, color=OI_BLUE, fontweight="bold")
+    ax2.text(0.022, 57, r"$\sigma = \eta_{\mathrm{bulk}} = 0.02$" + "\n(ceiling)", fontsize=7.8, color=OI_VERM, fontweight="bold")
+
+    for idx, (sx, ey, iy) in enumerate(zip(sigs, ex_ab, ilu_ab)):
+        if idx in (0, 1):
+            ax2.text(sx * 1.14, ey - 2.6, f"{ey}", ha="left", va="top", fontsize=7.5, fontweight="bold", color=OI_BLUE)
+            ax2.text(sx * 1.14, iy + 1.8, f"{iy}", ha="left", va="bottom", fontsize=7.5, fontweight="bold", color=OI_GREEN)
+        else:
+            ax2.text(sx, ey - 4.0, f"{ey}", ha="center", va="top", fontsize=7.5, fontweight="bold", color=OI_BLUE)
+            ax2.text(sx, iy + 2.2, f"{iy}", ha="center", va="bottom", fontsize=7.5, fontweight="bold", color=OI_GREEN)
+
+    ax2.set_xlabel(r"Impedance shift $\sigma$ (at $\omega = 12.0$, $\eta_{\mathrm{bulk}} = 0.02$)")
+    ax2.set_ylabel("GMRES iterations to rel. residual $10^{-8}$")
+    ax2.set_title(r"(b) Overshift Resonance Collapse ($\sigma \gg \eta_{\mathrm{bulk}}$)", fontweight="bold", pad=8)
+    ax2.set_ylim(0, 82)
+    ax2.set_xlim(0.0035, 0.85)
+    ax2.legend(loc="upper left", frameon=True, framealpha=0.92)
+
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "fig_wavenumber_and_shift.pdf")
+    plt.close(fig)
+
+
+def plot_graphical_abstract(bench: dict, ablation: list[dict]) -> None:
+    """Create distinct 3-stage graphical abstract >= 1328 x 531 px at 300 dpi (no header title)."""
+    fig = plt.figure(figsize=(10.0, 4.0), dpi=300)
+    ax = fig.add_axes([0.01, 0.02, 0.98, 0.96])
+    ax.set_xlim(0, 10.0)
+    ax.set_ylim(0, 4.0)
+    ax.axis("off")
+
+    # Three distinct rounded cards
+    cards = [
+        (0.15, 0.25, 2.95, 3.50, "#FFF7ED", OI_VERM, "1. SPD Riesz Breakdown"),
+        (3.45, 0.25, 3.10, 3.50, "#EFF6FF", OI_BLUE, r"2. $R_\tau$ Shifted-Schur Recovery"),
+        (6.90, 0.25, 2.95, 3.50, "#ECFDF5", OI_GREEN, "3. 3D Scaling & Lean 4 Proof"),
+    ]
+    for x0, y0, w, h, fc, ec, title in cards:
+        box = patches.FancyBboxPatch((x0, y0), w, h, boxstyle="round,pad=0.06,rounding_size=0.14",
+                                     facecolor=fc, edgecolor=ec, lw=1.8)
+        ax.add_patch(box)
+        ax.text(x0 + w / 2, y0 + h - 0.26, title, ha="center", va="center",
+                fontsize=10.2, fontweight="bold", color=ec)
+
+    # Arrows connecting stages
+    ax.annotate("", xy=(3.42, 2.0), xytext=(3.13, 2.0),
+                arrowprops=dict(arrowstyle="-|>,head_width=0.18,head_length=0.22", color=OI_DARK, lw=2.0))
+    ax.annotate("", xy=(6.87, 2.0), xytext=(6.58, 2.0),
+                arrowprops=dict(arrowstyle="-|>,head_width=0.18,head_length=0.22", color=OI_DARK, lw=2.0))
+
+    # Stage 1 visuals: coupled chambers + 0 in W_P
+    ax.add_patch(patches.Rectangle((0.45, 2.15), 2.35, 0.45, facecolor="#D1FAE5", edgecolor=OI_GREEN, lw=1.1))
+    ax.add_patch(patches.Rectangle((0.45, 1.60), 2.35, 0.45, facecolor="#DBEAFE", edgecolor=OI_BLUE, lw=1.1))
+    ax.plot([0.45, 2.80], [2.10, 2.10], color=OI_VERM, lw=3.2)
+    ax.text(1.625, 2.37, r"Cavity B ($p_B$)", ha="center", va="center", fontsize=8.0, color=OI_DARK)
+    ax.text(1.625, 1.82, r"Cavity A ($p_A$) + Plate $\Gamma_I$", ha="center", va="center", fontsize=8.0, color=OI_DARK)
+
+    # Mini FOV loop enclosing 0
+    th = np.linspace(0, 2 * np.pi, 160)
+    ax.plot(1.62 + 0.55 * np.cos(th), 0.92 + 0.28 * np.sin(th), color=OI_VERM, ls="--", lw=1.7)
+    ax.scatter([1.50], [0.92], color=OI_DARK, s=28, zorder=5)
+    ax.text(1.36, 0.87, "0", fontsize=8.5, fontweight="bold")
+    ax.text(1.625, 0.44, r"$|\gamma| \geq \gamma_{\mathrm{crit}} \Rightarrow 0 \in W_P(P^{-1}A)$" + f"\nSPD $R_{{\\mathrm{{spd}}}}$-GMRES climbs to {bench['summary']['dthb_max_spd_iters']} iters",
+            ha="center", va="center", fontsize=7.9, color=OI_VERM, fontweight="bold")
+
+    # Stage 2 visuals: two-sided tau-window & shifted-Schur FOV
+    ax.text(5.00, 3.05, r"$M_L = [\hat{A}_{11},\,0\,;\,B_{21},\,\hat{S}(\sigma)], \quad R_\tau = \pi_1 + \tau\pi_2$",
+            ha="center", va="center", fontsize=8.4, color=OI_DARK)
+    ax.plot([3.78, 6.22], [2.18, 2.18], color=OI_GREY, lw=1.2)
+    ax.plot([4.35, 5.65], [2.18, 2.18], color=OI_BLUE, lw=4.5)
+    ax.scatter([4.35, 5.65], [2.18, 2.18], color=OI_VERM, s=34, zorder=5)
+    ax.text(4.35, 2.38, r"$\tau_{\min}$", ha="center", fontsize=8.2, color=OI_VERM, fontweight="bold")
+    ax.text(5.65, 2.38, r"$\tau_{\max}$", ha="center", fontsize=8.2, color=OI_VERM, fontweight="bold")
+    ax.text(5.00, 1.88, r"$\|C\|/\sqrt{\tau} + \sqrt{\tau}\|D\| < 2\sqrt{p_1\delta_S}$", ha="center", fontsize=8.2, color=OI_BLUE, fontweight="bold")
+
+    # Separated FOV circle
+    ax.plot(5.25 + 0.42 * np.cos(th), 1.05 + 0.28 * np.sin(th), color=OI_BLUE, lw=1.9)
+    ax.fill(5.25 + 0.42 * np.cos(th), 1.05 + 0.28 * np.sin(th), color=OI_BLUE, alpha=0.20)
+    ax.plot([4.62, 4.62], [0.68, 1.42], color=OI_GREEN, ls="-.", lw=1.5)
+    ax.scatter([4.15], [1.05], color=OI_DARK, s=28, zorder=5)
+    ax.text(4.02, 1.00, "0", fontsize=8.5, fontweight="bold")
+    ax.text(5.00, 0.45, r"$\delta_{\mathrm{eff}} > 0$ when $\sigma \leq c_\sigma \eta_S$",
+            ha="center", va="center", fontsize=8.0, color=OI_DARK, fontweight="bold")
+
+    # Stage 3 visuals: verified numbers
+    s = bench["summary"]
+    fill_red = s["sparse_largest_mono_fill_ratio"] / s["sparse_largest_fa5_ilu_fill_ratio"]
+    speedup = s["sparse_largest_mono_lu_sec"] / s["sparse_largest_fa5_ilu_sec"]
+    min_fa5_a = min(r["iters_fa5_weighted_schur"] for r in bench["part_a_dthb_3d_vibroacoustics"])
+    min_spd_a = min(r["iters_spd_block"] for r in bench["part_a_dthb_3d_vibroacoustics"])
+    metrics = [
+        ("3D D-THB FSI", f"{min_fa5_a}–{s['dthb_max_fa5_iters']} iters (vs. {min_spd_a}–{s['dthb_max_spd_iters']} SPD)"),
+        ("21,870-DOF FEM", f"${fill_red:.1f}\\times$ less fill, ${speedup:.2f}\\times$ faster"),
+        ("Low-Damp Sweep", f"{bench['part_c_wavenumber_low_damping_sweep'][0]['fa5_exact_schur_iters']}–{s['wave_max_omega_fa5_exact_iters']} iters (vs. {s['wave_max_omega_spd_iters']} SPD)"),
+        ("Two-Sided Tau", f"{s['part_d_d2_tau_opt_gmres1_steps']} vs. {s['part_d_d2_tau1_gmres1_steps']}* GMRES(1) steps"),
+        ("Lean 4 + Mathlib", "5 modules, 0 sorry, 0 custom axioms"),
+    ]
+    y_pos = 3.05
+    for k_lbl, v_lbl in metrics:
+        ax.text(7.10, y_pos, k_lbl + ":", ha="left", va="center", fontsize=8.1, fontweight="bold", color=OI_DARK)
+        ax.text(7.15, y_pos - 0.22, v_lbl, ha="left", va="center", fontsize=7.9, color=OI_GREEN, fontweight="bold")
+        y_pos -= 0.56
+
+    png_path = PAPER_DIR / "graphical_abstract.png"
+    pdf_path = PAPER_DIR / "graphical_abstract.pdf"
+    fig.savefig(png_path, dpi=300, bbox_inches=None)
+    fig.savefig(pdf_path, bbox_inches=None)
+    plt.close(fig)
+
+    with Image.open(png_path) as im:
+        w_px, h_px = im.size
+    assert w_px >= 1328 and h_px >= 531, f"Graphical abstract too small: {w_px}x{h_px}"
+    print(f"graphical_abstract.png verified: {w_px}x{h_px} px")
+
+
+def main() -> None:
+    bench = json.loads(RESULTS_JSON.read_text(encoding="utf-8"))
+    bench_toml = tomllib.loads(BENCH_TOML.read_text(encoding="utf-8"))
+    assert bench["sci_ledger"]["short_key"] == bench_toml["sci_ledger"]["short_key"], (
+        "facts/benchmark_metrics.toml short_key mismatch with fa5_3d_vibroacoustic_results.json"
+    )
+    assert bench["summary"] == bench_toml["summary"], (
+        "facts/benchmark_metrics.toml summary mismatch with fa5_3d_vibroacoustic_results.json"
+    )
+
+    w1 = json.loads(WAVE1_JSON.read_text(encoding="utf-8"))
+    w2 = json.loads(WAVE2_JSON.read_text(encoding="utf-8"))
+    w3 = json.loads(WAVE3_JSON.read_text(encoding="utf-8"))
+    ablation = bench["part_c_overshift_ablation"]
+
+    generate_macros_and_tables(bench, w1, w2, w3, ablation)
+    generate_traceability_table()
+    plot_fig1_geometry_and_fov()
+    plot_fig2_tau_window_and_obstructions(w1, w3)
+    plot_fig3_dthb_and_sparse(bench)
+    plot_fig4_wavenumber_and_shift(bench, ablation)
+    plot_graphical_abstract(bench, ablation)
+    print("All FA-5 paper assets built cleanly.")
+
+
+if __name__ == "__main__":
+    main()

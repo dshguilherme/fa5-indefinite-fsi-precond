@@ -1,0 +1,254 @@
+{
+  "program": "FA-5",
+  "wave": "wave-3",
+  "elapsed_s": 0.616,
+  "symbolic": {
+    "two_sided_tau_discriminant_exact": true,
+    "two_sided_tau_discriminant_expr": "16*dS*p1*(-a*d + dS*p1)",
+    "delta_eff_two_sided_identity_vanishes": true,
+    "elman_starkov_step_identity_exact": true
+  },
+  "mesh_refinement_3d_fsi": {
+    "mesh_sweep": [
+      {
+        "n": 3,
+        "h": 0.25,
+        "n_dof": 36,
+        "omega": 9.5,
+        "eta_bulk": 0.85,
+        "eta_imp": 0.4,
+        "neg_re_A11": 1,
+        "neg_re_A22": 17,
+        "eta_S": 0.85,
+        "q0_norm": 0.985834,
+        "c_coup": 0.639428,
+        "d_leak": 0.004702,
+        "tau_good": 0.269526,
+        "delta_eff": 0.253407,
+        "M_eff": 2.218913,
+        "rho_bound": 0.993457,
+        "gmres_iters_1e8": 8,
+        "final_rel_res": 2.82983068352233e-09,
+        "lean_envelope_at_iters": 1.82765323,
+        "fov_dist_Rtau": 0.342259,
+        "fov_above_delta_eff": true,
+        "gmres_beats_envelope": true
+      },
+      {
+        "n": 4,
+        "h": 0.2,
+        "n_dof": 80,
+        "omega": 9.5,
+        "eta_bulk": 0.85,
+        "eta_imp": 0.4,
+        "neg_re_A11": 1,
+        "neg_re_A22": 16,
+        "eta_S": 0.85,
+        "q0_norm": 0.985257,
+        "c_coup": 0.726576,
+        "d_leak": 0.005848,
+        "tau_good": 0.348285,
+        "delta_eff": 0.253156,
+        "M_eff": 2.218781,
+        "rho_bound": 0.99347,
+        "gmres_iters_1e8": 8,
+        "final_rel_res": 4.250558479503849e-09,
+        "lean_envelope_at_iters": 1.60793803,
+        "fov_dist_Rtau": 0.335436,
+        "fov_above_delta_eff": true,
+        "gmres_beats_envelope": true
+      },
+      {
+        "n": 5,
+        "h": 0.166667,
+        "n_dof": 150,
+        "omega": 9.5,
+        "eta_bulk": 0.85,
+        "eta_imp": 0.4,
+        "neg_re_A11": 1,
+        "neg_re_A22": 14,
+        "eta_S": 0.85,
+        "q0_norm": 0.984937,
+        "c_coup": 0.786107,
+        "d_leak": 0.006698,
+        "tau_good": 0.40797,
+        "delta_eff": 0.252951,
+        "M_eff": 2.218837,
+        "rho_bound": 0.993481,
+        "gmres_iters_1e8": 8,
+        "final_rel_res": 8.020890469209475e-09,
+        "lean_envelope_at_iters": 1.48580118,
+        "fov_dist_Rtau": 0.330049,
+        "fov_above_delta_eff": true,
+        "gmres_beats_envelope": true
+      },
+      {
+        "n": 6,
+        "h": 0.142857,
+        "n_dof": 252,
+        "omega": 9.5,
+        "eta_bulk": 0.85,
+        "eta_imp": 0.4,
+        "neg_re_A11": 1,
+        "neg_re_A22": 13,
+        "eta_S": 0.85,
+        "q0_norm": 0.984741,
+        "c_coup": 0.828542,
+        "d_leak": 0.007286,
+        "tau_good": 0.453435,
+        "delta_eff": 0.252795,
+        "M_eff": 2.218931,
+        "rho_bound": 0.993489,
+        "gmres_iters_1e8": 8,
+        "final_rel_res": 4.3905462777306505e-09,
+        "lean_envelope_at_iters": 1.40944248,
+        "fov_dist_Rtau": 0.326556,
+        "fov_above_delta_eff": true,
+        "gmres_beats_envelope": true
+      },
+      {
+        "n": 8,
+        "h": 0.111111,
+        "n_dof": 576,
+        "omega": 9.5,
+        "eta_bulk": 0.85,
+        "eta_imp": 0.4,
+        "neg_re_A11": 1,
+        "neg_re_A22": 11,
+        "eta_S": 0.85,
+        "q0_norm": 0.984525,
+        "c_coup": 0.884011,
+        "d_leak": 0.00801,
+        "tau_good": 0.516537,
+        "delta_eff": 0.252584,
+        "M_eff": 2.219113,
+        "rho_bound": 0.993501,
+        "gmres_iters_1e8": 8,
+        "final_rel_res": 3.611430303417689e-09,
+        "lean_envelope_at_iters": 1.32067562,
+        "fov_dist_Rtau": null,
+        "fov_above_delta_eff": null,
+        "gmres_beats_envelope": true
+      }
+    ],
+    "min_gmres_iters": 8,
+    "max_gmres_iters": 8,
+    "mesh_independent_bounded": true
+  },
+  "obstructions": {
+    "cross_mode_cancellation": [
+      {
+        "eps_cross": 0.1,
+        "eta_S": 0.4,
+        "rayleigh_real": 0.3,
+        "expected_ratio": 0.3,
+        "fov_dist_identity": 0.3,
+        "non_accretive_when_eps_ge_eta": true
+      },
+      {
+        "eps_cross": 0.39,
+        "eta_S": 0.4,
+        "rayleigh_real": 0.01,
+        "expected_ratio": 0.01,
+        "fov_dist_identity": 0.01,
+        "non_accretive_when_eps_ge_eta": true
+      },
+      {
+        "eps_cross": 0.4,
+        "eta_S": 0.4,
+        "rayleigh_real": 0.0,
+        "expected_ratio": 0.0,
+        "fov_dist_identity": 0.0,
+        "non_accretive_when_eps_ge_eta": true
+      },
+      {
+        "eps_cross": 0.55,
+        "eta_S": 0.4,
+        "rayleigh_real": -0.15,
+        "expected_ratio": -0.15,
+        "fov_dist_identity": 0.0,
+        "non_accretive_when_eps_ge_eta": true
+      },
+      {
+        "eps_cross": 0.8,
+        "eta_S": 0.4,
+        "rayleigh_real": -0.4,
+        "expected_ratio": -0.4,
+        "fov_dist_identity": 0.0,
+        "non_accretive_when_eps_ge_eta": true
+      }
+    ],
+    "tau_min": 1.0,
+    "tau_max": 16.0,
+    "exact_A11_tau_thresh": 0.64,
+    "two_sided_tau_window_sweep": [
+      {
+        "regime": "underweighted",
+        "tau": 0.5,
+        "exceeds_exact_A11_thresh": false,
+        "c_comb": 2.54558441,
+        "fov_dist_Rtau": 0.0,
+        "null_rayleigh_residual": 0.0
+      },
+      {
+        "regime": "at_tau_min",
+        "tau": 1.0,
+        "exceeds_exact_A11_thresh": true,
+        "c_comb": 2.0,
+        "fov_dist_Rtau": 0.0,
+        "null_rayleigh_residual": 1.1102230246251565e-16
+      },
+      {
+        "regime": "inside_window",
+        "tau": 8.5,
+        "exceeds_exact_A11_thresh": true,
+        "c_comb": 1.71498585,
+        "fov_dist_Rtau": 0.1425070743,
+        "null_rayleigh_residual": null
+      },
+      {
+        "regime": "at_tau_max",
+        "tau": 16.0,
+        "exceeds_exact_A11_thresh": true,
+        "c_comb": 2.0,
+        "fov_dist_Rtau": 0.0,
+        "null_rayleigh_residual": 3.552713678800501e-15
+      },
+      {
+        "regime": "overweighted_above_exact_thresh",
+        "tau": 24.0,
+        "exceeds_exact_A11_thresh": true,
+        "c_comb": 2.28619043,
+        "fov_dist_Rtau": 0.0,
+        "null_rayleigh_residual": 0.0
+      }
+    ],
+    "strong_leakage_all_tau_collapse": [
+      {
+        "tau": 0.1,
+        "fov_dist_Rtau": 0.0
+      },
+      {
+        "tau": 0.5,
+        "fov_dist_Rtau": 0.0
+      },
+      {
+        "tau": 1.0,
+        "fov_dist_Rtau": 0.0
+      },
+      {
+        "tau": 2.0,
+        "fov_dist_Rtau": 0.0
+      },
+      {
+        "tau": 5.0,
+        "fov_dist_Rtau": 0.0
+      },
+      {
+        "tau": 20.0,
+        "fov_dist_Rtau": 0.0
+      }
+    ],
+    "all_tau_zero_enclosure": true
+  }
+}

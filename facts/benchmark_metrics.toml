@@ -1,0 +1,44 @@
+# Machine-exported FA-5 benchmark metrics from sci-ledger
+version = 1
+
+[sci_ledger]
+run_key = "09a04c79527de834ff483f492185ea36c6974f822236bbc6bb36da68179e7b7c"
+short_key = "09a04c79527de834"
+git_commit = "8f8edf05d0bc579ffbdc0cffd516828372beba1d"
+is_dirty = true
+manifest_path = "sci-ledger/runs/fa-lean-benchmarks/09a04c79527de834.json"
+store_dir = "sci-store/runs/09a04c79527de834"
+
+[summary]
+total_wall_sec = 37.895
+peak_rss_mib = 1091.97
+dthb_cases = 6
+dthb_max_dofs = 640
+dthb_max_fa5_iters = 5
+dthb_max_spd_iters = 126
+dthb_max_fa5_rel_err = 1.025e-09
+sparse_cases = 6
+sparse_max_dofs = 21870
+sparse_largest_mono_lu_sec = 3.1873
+sparse_largest_fa5_ilu_sec = 1.3212
+sparse_largest_fa5_ilu_iters = 32
+sparse_largest_fa5_exact_schur_iters = 8
+sparse_largest_mono_fill_ratio = 61.03
+sparse_largest_fa5_ilu_fill_ratio = 3.0
+wave_sweep_cases = 5
+wave_max_omega = 12.0
+wave_max_omega_spd_iters = 93
+wave_max_omega_spd_conv = true
+wave_max_omega_unshifted_ilu_iters = 23
+wave_max_omega_unshifted_ilu_conv = true
+wave_max_omega_fa5_ilu_iters = 25
+wave_max_omega_fa5_ilu_conv = true
+wave_max_omega_fa5_exact_iters = 8
+wave_max_omega_fa5_exact_conv = true
+overshift_max_sigma = 0.6
+overshift_max_exact_iters = 46
+overshift_max_ilu_iters = 72
+part_d_d1_unshifted_iters = 102
+part_d_d1_shifted_opt_iters = 71
+part_d_d2_tau1_gmres1_steps = 300
+part_d_d2_tau_opt_gmres1_steps = 23
